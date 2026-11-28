@@ -1780,6 +1780,34 @@ async function runFileSuite(cdp) {
     return r;
   });
 
+  await test("controls_card_from_title_and_pause", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const kd = (k) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+      const rebind = async (act, key) => { document.querySelector('[data-bind="' + act + '"]').click(); kd(key); await sleep(30); };
+      S.setLang("en"); S.titleCard(); await sleep(60);
+      $("linkControls").click(); await sleep(60);
+      const t = () => $("cRows").textContent;
+      o.fromTitle = $("cTitle").textContent === "How to fight" && t().includes("J jabs") && t().includes("Left stick") && t().includes("Tap Jab");
+      o.costs = t().includes("jab 10") && t().includes("heavy 24") && t().includes("dodge 16");
+      o.watch = t().includes("red mark") && t().includes("stamina");
+      S.qaClickGo(); await sleep(60); o.backToTitle = $("cTitle").textContent !== "How to fight" && !$("wrap").hidden;
+      /* rebinding shows at once, and an odd key is escaped, not read as HTML */
+      await rebind("jab", "<"); S.controlsCard(S.titleCard); await sleep(60); o.rebound = t().includes("< jabs") && !$("cRows").querySelector("dt + dd > *:not(.pips)");
+      await rebind("jab", "j");
+      /* from the pause menu, and back to the pause menu */
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); S.pauseFight();
+      $("pauseControls").click(); await sleep(60); o.fromPause = !$("wrap").hidden && $("pause").hidden && $("cTitle").textContent === "How to fight";
+      S.qaClickGo(); await sleep(60); o.backToPause = G.state === "pause" && !$("pause").hidden && $("wrap").hidden;
+      S.resumeFight(); S.qaEndBout(true); await sleep(60);
+      S.setLang("it"); S.controlsCard(S.titleCard); await sleep(60); o.italian = $("cTitle").textContent === "Come si combatte" && t().includes("Tastiera") && t().includes("J diretto"); S.setLang("en");
+      o.labels = $("linkControls").textContent === "Controls" && $("pauseControls").textContent === "Controls";
+      S.titleCard(); await sleep(30);
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
   await test("offline_file_boot", async () => {
     const v = await cdp.eval(`({
       sub: !!window.__sublevel,
