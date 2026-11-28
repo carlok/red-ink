@@ -1808,6 +1808,37 @@ async function runFileSuite(cdp) {
     return r;
   });
 
+  await test("save_code_copies_and_loads_progress", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const stored = () => JSON.parse(localStorage.getItem("sublevel-progress"));
+      const code = (obj) => "SL3-" + btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+      S.setLang("en"); S.qaResetProgress(); S.progress.wins = 3; S.progress.medals.splice(0, 6, 7, 1, 0, 0, 0, 0); localStorage.setItem("sublevel-progress", JSON.stringify(S.progress));
+      $("saveCopy").click(); await sleep(150);
+      const c = $("saveCode").value; o.copied = c.startsWith("SL3-") && c === S.saveCode() && /Copied|Code below/.test($("saveCopy").textContent);
+      S.qaResetProgress(); o.resetFirst = S.progress.wins === 0;
+      /* load: the first click asks, the second replaces */
+      $("saveCode").value = c; $("saveLoad").click(); o.asks = /Replace your save/.test($("saveLoad").textContent) && S.progress.wins === 0;
+      $("saveLoad").click(); o.loaded = S.progress.wins === 3 && S.progress.medals[0] === 7 && stored().wins === 3 && /Save loaded/.test($("saveLoad").textContent) && $("saveCode").value === "";
+      /* not a save: says so, changes nothing */
+      $("saveCode").value = "hello"; $("saveLoad").click(); $("saveLoad").click(); o.badRefused = /Not a save code/.test($("saveLoad").textContent) && S.progress.wins === 3;
+      $("saveCode").value = "SL3-%%%"; $("saveLoad").click(); o.brokenRefused = /Not a save code/.test($("saveLoad").textContent);
+      /* a damaged or old code goes through the same steps as a stored save */
+      $("saveCode").value = code({ v: 4, wins: 99, medals: [9, 7, -1, 0, 0, 0], outfit: "nope" }); $("saveLoad").click(); $("saveLoad").click();
+      o.sanitized = S.progress.wins === 6 && S.progress.medals[0] === 0 && S.progress.medals[1] === 7 && S.progress.outfit === "auditor";
+      $("saveCode").value = code({ v: 2, wins: 2, outfit: "auditor", arena: 0, dock: 0, pass2: 0 }); $("saveLoad").click(); $("saveLoad").click();
+      o.migrated = S.progress.v === 4 && S.progress.wins === 2 && JSON.stringify(S.progress.medals) === "[0,0,0,0,0,0]";
+      /* Enter in the field loads (first press asks) and does not press the card's main button */
+      const before = $("cTitle").textContent; $("saveCode").value = c; $("saveCode").focus();
+      $("saveCode").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); o.enterAsks = /Replace your save/.test($("saveLoad").textContent) && $("cTitle").textContent === before;
+      $("saveCode").blur(); $("saveCode").value = "";
+      S.setLang("it"); o.italian = $("saveCopy").textContent === "Copia codice salvataggio" && $("saveCode").placeholder === "Incolla un codice salvataggio"; S.setLang("en");
+      S.qaResetProgress();
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
   await test("offline_file_boot", async () => {
     const v = await cdp.eval(`({
       sub: !!window.__sublevel,

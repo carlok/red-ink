@@ -93,7 +93,7 @@ body{margin:0;background:var(--floor);color:var(--paper);font-family:var(--f-bod
 .snd{pointer-events:auto;font:600 11px var(--f-data);letter-spacing:.12em;text-transform:uppercase;background:rgba(10,10,11,.55);color:var(--paper);border:1px solid var(--mute);padding:7px 10px;cursor:pointer}
 .is-touch .keys{display:none}
 /* touch: a control a thumb has to hit is at least 44 px high (WCAG 2.5.5, Apple's guideline); a row that is a label is the whole target */
-.is-touch .bind,.is-touch .btn2,.is-touch .snd,.is-touch .tutor button,.is-touch .pauseCard button,.is-touch .pauseCard label,.is-touch .tuneRow,.is-touch select,.is-touch input[type=range]{min-height:44px;box-sizing:border-box}
+.is-touch .bind,.is-touch .btn2,.is-touch .snd,.is-touch .tutor button,.is-touch .pauseCard button,.is-touch .pauseCard label,.is-touch .tuneRow,.is-touch select,.is-touch input[type=range],.is-touch #saveCode{min-height:44px;box-sizing:border-box}
 .is-touch .bind,.is-touch .btn2,.is-touch .snd{display:inline-flex;align-items:center;justify-content:center}
 .is-touch .pauseCard button,.is-touch .pauseCard label{display:flex;align-items:center;gap:8px}
 .is-touch .tuneRow input[type=checkbox],.is-touch .pauseCard input[type=checkbox]{width:22px;height:22px;flex:none}
@@ -143,6 +143,8 @@ dl.rows dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .bind kbd{font:inherit}
 .rumble{font:600 11px var(--f-data);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);gap:8px}
 #rumble{width:140px;accent-color:#111}
+.saveRow{flex-wrap:wrap}
+#saveCode{flex:1 1 140px;min-width:0;font:600 11px var(--f-data);padding:6px;border:1px solid var(--ink);background:#fff;color:#111}
 .avatar small.err{color:#a02a18}
 .go{width:calc(100% - 40px);margin:4px 20px 0;font:800 clamp(22px,6.4vw,28px)/1 var(--f-display);letter-spacing:.05em;text-transform:uppercase;background:var(--ink);color:var(--tape);border:0;padding:14px 18px;cursor:pointer;text-align:left;display:flex;justify-content:space-between;gap:12px}
 .go:hover{background:#000}
@@ -331,6 +333,7 @@ dl.rows dd a{color:inherit}
             <label class="tuneRow rumble" for="autoOn"><input id="autoOn" type="checkbox"> Autoplay (the AI fights for you)</label>
             <div class="tuneRow"><button type="button" class="bind" id="logExport">Export playtest log</button><button type="button" class="bind" id="logClear">Clear log</button></div>
             <div class="tuneRow"><button type="button" class="bind" id="resetBtn">Reset progress</button></div>
+            <div class="tuneRow saveRow"><button type="button" class="bind" id="saveCopy">Copy save code</button><input id="saveCode" type="text" spellcheck="false" autocomplete="off" aria-label="Save code" placeholder="Paste a save code"><button type="button" class="bind" id="saveLoad">Load code</button></div>
           </div>
           <small id="avHint">Export a cartoon avatar as GLB (MetaPerson or Avaturn), then pick it here or drop it anywhere on this page.</small>
         </div>
@@ -492,6 +495,15 @@ const STR={
   reset_btn:{en:'Reset progress',it:'Azzera i progressi'},
   reset_confirm:{en:'Sure? Click again',it:'Sicuro? Clicca ancora'},
   reset_done:{en:'Progress reset',it:'Progressi azzerati'},
+  save_copy:{en:'Copy save code',it:'Copia codice salvataggio'},
+  save_copied:{en:'Copied',it:'Copiato'},
+  save_shown:{en:'Code below: copy it',it:'Codice qui sotto: copialo'},
+  save_load:{en:'Load code',it:'Carica codice'},
+  save_ph:{en:'Paste a save code',it:'Incolla un codice salvataggio'},
+  save_aria:{en:'Save code',it:'Codice salvataggio'},
+  save_bad:{en:'Not a save code',it:'Non è un codice salvataggio'},
+  save_confirm:{en:'Replace your save? Click again',it:'Sostituire il salvataggio? Clicca ancora'},
+  save_loaded:{en:'Save loaded',it:'Salvataggio caricato'},
   out_btn:{en:'Quit',it:'Esci'},
   quit_btn:{en:'Quit',it:'Esci'},
   back_btn:{en:'Back',it:'Indietro'},
@@ -738,7 +750,7 @@ function saveLang(){ try{ localStorage.setItem('sublevel-lang', lang); }catch(e)
 function paintLang(){
   document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on', b.dataset.lang===lang));
   const set=(id,k)=>{ const el=$(id); if(el) el.textContent=L(k); }, lab=(id,k)=>{ const el=$(id); if(el&&el.parentNode&&el.parentNode.lastChild) el.parentNode.lastChild.textContent=' '+L(k); };
-  set('pauseTitle','pause_title'); set('resume','resume_btn'); set('restart','restart_btn'); set('quitTitle','quit_btn'); set('pauseCredits','credits_btn'); set('pauseControls','ctl_btn'); set('linkControls','ctl_btn');
+  set('pauseTitle','pause_title'); set('resume','resume_btn'); set('restart','restart_btn'); set('quitTitle','quit_btn'); set('pauseCredits','credits_btn'); set('saveCopy','save_copy'); set('saveLoad','save_load'); if($('saveCode')){ $('saveCode').placeholder=L('save_ph'); $('saveCode').setAttribute('aria-label',L('save_aria')); } set('pauseControls','ctl_btn'); set('linkControls','ctl_btn');
   if(!resetArmed) set('resetBtn','reset_btn');
   set('spPlayTxt','play_btn'); set('spCredits','credits_btn'); set('spKick','company_form'); set('spTitle','card_title_name');
   set('linkCredits','credits_btn'); set('cardMenu','card_menu'); set('voiceHear','voice_hear'); lab('voiceOn','voice_lbl'); lab('pVoice','voice_lbl'); lab('autoOn','auto_lbl'); lab('blockTog','blocktog_lbl'); lab('pBlockTog','blocktog_pause'); if($('cardAssist')&&!$('cardAssist').hidden&&G.lastCard&&G.lastCard.assist) $('cardAssist').textContent=L('assist_btn'); lab('pAuto','auto_pause'); if($('voiceSel')&&$('voiceSel').options[0]) $('voiceSel').options[0].textContent=L('voice_auto'); set('linkOut','out_btn'); set('menuBtn','menu_btn');
@@ -2947,6 +2959,34 @@ function onResetClick(){
   setTimeout(()=>{ if(!resetArmed) b.textContent=L('reset_btn'); },2000);
 }
 if($('resetBtn')) $('resetBtn').addEventListener('click',onResetClick);
+/* A save code moves progress between devices by hand: SL3- and the save as base64 JSON. Copy puts it on the clipboard when the browser lets the page
+   (and always in the field, to copy by hand: file:// and older browsers refuse the clipboard). Load reads it through the same migrate and sanitize
+   steps as a stored save, asks once before it replaces the save, and says so when the text is not a save. Nothing leaves the device. */
+const SAVE_CODE='SL3-';
+function saveCode(){ return SAVE_CODE+btoa(unescape(encodeURIComponent(JSON.stringify(progress)))); }
+function readSaveCode(t){
+  t=String(t||'').trim(); if(!t.startsWith(SAVE_CODE)) return null;
+  try{ const p=JSON.parse(decodeURIComponent(escape(atob(t.slice(SAVE_CODE.length))))); return (p&&typeof p==='object'&&!Array.isArray(p))?Object.assign(progressDefaults(),migrateProgress(p)):null; }catch(e){ return null; }
+}
+function applyLoadedSave(p){
+  progress=p; saveProgressData(true); applyArena(progress.arena); syncPlayerOutfit(); skinEnsure(P);
+  if($('linkPractice')) $('linkPractice').hidden=!(progress.wins>0);
+}
+function flashBtn(id,key,back){ const b=$(id); if(!b) return; b.textContent=L(key); clearTimeout(b._t); b._t=setTimeout(()=>{ b.textContent=L(back); },2200); }
+let saveArmed=null;
+if($('saveCopy')) $('saveCopy').addEventListener('click',()=>{
+  const code=saveCode(), f=$('saveCode'); if(f){ f.value=code; }
+  const shown=()=>{ if(f){ try{ f.focus(); f.select(); }catch(e){} } flashBtn('saveCopy','save_shown','save_copy'); };
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(()=>flashBtn('saveCopy','save_copied','save_copy'),shown); else shown(); }catch(e){ shown(); }
+});
+function onSaveLoad(){
+  const f=$('saveCode'), p=readSaveCode(f&&f.value);
+  if(!p){ saveArmed=null; flashBtn('saveLoad','save_bad','save_load'); return; }
+  if(saveArmed!==f.value){ saveArmed=f.value; flashBtn('saveLoad','save_confirm','save_load'); return; }
+  saveArmed=null; applyLoadedSave(p); f.value=''; flashBtn('saveLoad','save_loaded','save_load');
+}
+if($('saveLoad')) $('saveLoad').addEventListener('click',onSaveLoad);
+if($('saveCode')) $('saveCode').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); onSaveLoad(); } });
 function openCreditsFromPause(){
   if(G.menuOpen){ const prev=G.lastCard; closeMenu(); creditsCard(()=>{ showCard(prev); }); return; }
   if($('pause')) $('pause').hidden=true;
@@ -4306,7 +4346,7 @@ function poseStill(kind){
   else { E.state='hit'; E.hitSide=-1; E.stunT=.5; E.stunMax=.55; E.P={}; }
   return kind;
 }
-window.__sublevel={controlsCard,haptics:{touch:v=>{ hapticTouch=!!v; }},rumble,setMode,trainingCard,leaveTraining,frameParts:{updateSkin,crowdUpdate,updateFx,updateHud,updateAmbient,lowHealthCue,audioTick},hints:{state:()=>({mask:hintsSeen(),queue:hintQ.slice(),shown:!$('hint').hidden,text:$('hint').textContent,left:hintLeft}),reset:()=>{ hintMask=null; hintQ.length=0; hintLeft=0; $('hint').hidden=true; },dur:s=>{ HINT_S=s; }},trainTip,pollPad,cardIdle:()=>audCardT,crashProbe2:{rearm:ms=>{ CRASH_REARM_MS=ms; },crashed:()=>crashed},bedInit,crowdReact,JAB_READ,step,aiIntent,resolveBodies,crashProbe:{frame:()=>engine.runRenderLoop(function boom(){ engine.stopRenderLoop(boom); throw new Error('test crash in frame'); }),timer:()=>setTimeout(()=>{ throw new Error('test crash in timer'); },0),promise:()=>{ Promise.reject(new Error('test crash in promise')); },reset:()=>{ crashed=false; $('noGL').hidden=true; }},buf,strike,ATK,binds,intent:()=>playerIntent(),pass2Card,PASS2_MODS,scaleCfg,setMoveCaps,G,CAM,SKIN,INPUT,MIX,STR,practiceCard,logRead,logFight,logJson,fightLine,tutorLine,setBlockToggle,diffNow:()=>diff,voiceSay,voicePick,voiceClipsInit,voiceFillList,setAutoOn,autoState:()=>({on:autoOn,taken:!!G.autoTaken}),musicMood:()=>MUS.mood,CROWD,crowd,introCard,titleCard,hubCard,showFinalCard,dockMission,BOUTS,play:playGame,toSplash,audioGraph:()=>({ac,master,limiter,limitOut,LIMIT,sfxGain,musicGain,roomGain,crowdGain,ambGain,BED,MUS,voices:()=>({snare:vSnare,kick:vKick,hat:vHat})}),skinLite,ENV,applyEnv,get envIdx(){return envIdx;},skinOn,skinFighter,randomLook,skinLooks,FLOOR_MIN,lookDeltas,lookOk,lookClash,lookSlots,colorDelta,LOOK_MIN,LOOK_UNIQUE,seed:s=>{ rng=mulberry32(s); },startBout,get P(){return P;},get E(){return E;},useAvatar,simMeet,probeAI,poseProbe,poseStill,audioReady:()=>audioInit(),audioState,audioMetrics,audioTick,setAudio,notePad:()=>audioInit('pad'),setUnlock:(v)=>{ unlock=v||''; },hit:()=>SFX.jab(),shakeMul,setLessMotion,pauseFight,resumeFight,restartBout,tutorInfo,setLang,storyMetrics,saveProbe,hubProbe,get progress(){return progress;},qaEndBout,qaClickGo,qaResetProgress,maybeAutoFullscreen,fullscreenProbe};
+window.__sublevel={saveCode,readSaveCode,controlsCard,haptics:{touch:v=>{ hapticTouch=!!v; }},rumble,setMode,trainingCard,leaveTraining,frameParts:{updateSkin,crowdUpdate,updateFx,updateHud,updateAmbient,lowHealthCue,audioTick},hints:{state:()=>({mask:hintsSeen(),queue:hintQ.slice(),shown:!$('hint').hidden,text:$('hint').textContent,left:hintLeft}),reset:()=>{ hintMask=null; hintQ.length=0; hintLeft=0; $('hint').hidden=true; },dur:s=>{ HINT_S=s; }},trainTip,pollPad,cardIdle:()=>audCardT,crashProbe2:{rearm:ms=>{ CRASH_REARM_MS=ms; },crashed:()=>crashed},bedInit,crowdReact,JAB_READ,step,aiIntent,resolveBodies,crashProbe:{frame:()=>engine.runRenderLoop(function boom(){ engine.stopRenderLoop(boom); throw new Error('test crash in frame'); }),timer:()=>setTimeout(()=>{ throw new Error('test crash in timer'); },0),promise:()=>{ Promise.reject(new Error('test crash in promise')); },reset:()=>{ crashed=false; $('noGL').hidden=true; }},buf,strike,ATK,binds,intent:()=>playerIntent(),pass2Card,PASS2_MODS,scaleCfg,setMoveCaps,G,CAM,SKIN,INPUT,MIX,STR,practiceCard,logRead,logFight,logJson,fightLine,tutorLine,setBlockToggle,diffNow:()=>diff,voiceSay,voicePick,voiceClipsInit,voiceFillList,setAutoOn,autoState:()=>({on:autoOn,taken:!!G.autoTaken}),musicMood:()=>MUS.mood,CROWD,crowd,introCard,titleCard,hubCard,showFinalCard,dockMission,BOUTS,play:playGame,toSplash,audioGraph:()=>({ac,master,limiter,limitOut,LIMIT,sfxGain,musicGain,roomGain,crowdGain,ambGain,BED,MUS,voices:()=>({snare:vSnare,kick:vKick,hat:vHat})}),skinLite,ENV,applyEnv,get envIdx(){return envIdx;},skinOn,skinFighter,randomLook,skinLooks,FLOOR_MIN,lookDeltas,lookOk,lookClash,lookSlots,colorDelta,LOOK_MIN,LOOK_UNIQUE,seed:s=>{ rng=mulberry32(s); },startBout,get P(){return P;},get E(){return E;},useAvatar,simMeet,probeAI,poseProbe,poseStill,audioReady:()=>audioInit(),audioState,audioMetrics,audioTick,setAudio,notePad:()=>audioInit('pad'),setUnlock:(v)=>{ unlock=v||''; },hit:()=>SFX.jab(),shakeMul,setLessMotion,pauseFight,resumeFight,restartBout,tutorInfo,setLang,storyMetrics,saveProbe,hubProbe,get progress(){return progress;},qaEndBout,qaClickGo,qaResetProgress,maybeAutoFullscreen,fullscreenProbe};
 })();
 </script>
 </body>
