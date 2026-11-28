@@ -65,12 +65,12 @@ Every item below, best first. Score is value (1 to 5, counting risk removed) div
 | 38 | A limiter on `master` and a longer music lookahead (measure first) (built in Sprint 29) | S+ | 2.0 |
 | 39 | Tap targets of 44 px on touch (built in Sprint 29) | S+ | 2.0 |
 | 40 | CI hygiene: split QA tools from the regression install, check `lib/babylon.js` against a rebuild, pin Chrome (built in Sprint 29) | S+ | 2.0 |
-| 41 | Repo hygiene: `CHANGELOG.md` and a `probes` script | S | 2.0 |
-| 42 | Mobile haptics | S | 2.0 |
-| 43 | Controls reference card | S | 2.0 |
-| 44 | Progress export and import | S | 2.0 |
-| 45 | Voice variety (and which clip formats play everywhere) | S | 2.0 |
-| 46 | Page weight budget in CI | S | 2.0 |
+| 41 | Repo hygiene: `CHANGELOG.md` and a `probes` script (Sprint 31) | S | 2.0 |
+| 42 | Mobile haptics (Sprint 31) | S | 2.0 |
+| 43 | Controls reference card (Sprint 31) | S | 2.0 |
+| 44 | Progress export and import (Sprint 31) | S | 2.0 |
+| 45 | Voice variety (and which clip formats play everywhere) (Sprint 31) | S | 2.0 |
+| 46 | Page weight budget in CI (Sprint 31) | S | 2.0 |
 | 47 | Difficulty descriptions in the settings | S | 2.0 |
 | 48 | Credits note on the voice | S | 2.0 |
 | 49 | Pick the language on the first visit | S | 2.0 |
@@ -134,12 +134,12 @@ Every item below, best first. Score is value (1 to 5, counting risk removed) div
 
 | # | Item | Size | Score |
 | --- | --- | --- | --- |
-| 100 | First-time hints: the red mark, its sound, the stamina bar, a denied press (one-shot, saved) | S+ | 2.7 |
-| 101 | Sprint 29 tests that pass while wrong (heartbeat repeat, a real foe tell, the live limiter, medal counters, the CPU test's missing frame parts) | S+ | 2.0 |
-| 102 | Medals are write-only: a goal on the dossier and title, a mark on new ones, one outfit or arena grade at 9 and 18 | S+ | 2.0 |
-| 103 | One `G.mode` in place of `practice`, `pass2` and `train` reset by hand in four places | S+ | 2.0 |
+| 100 | First-time hints: the red mark, its sound, the stamina bar, a denied press (one-shot, saved) (Sprint 31) | S+ | 2.7 |
+| 101 | Sprint 29 tests that pass while wrong (heartbeat repeat, a real foe tell, the live limiter, medal counters, the CPU test's missing frame parts) (Sprint 31) | S+ | 2.0 |
+| 102 | Medals are write-only: a goal on the dossier and title, a mark on new ones, one outfit or arena grade at 9 and 18 (Sprint 31) | S+ | 2.0 |
+| 103 | One `G.mode` in place of `practice`, `pass2` and `train` reset by hand in four places (Sprint 31) | S+ | 2.0 |
 | 104 | Hat noise: two white-noise loops run forever even with the drums at zero (harshness is a guess) | S | 2.0 |
-| 105 | Muted or zero-volume music still schedules notes | S | 2.0 |
+| 105 | Muted or zero-volume music still schedules notes (built in Sprint 30, with the ambience) | S | 2.0 |
 | 106 | A hit shortens the voice's duck; a jab during FIGHT cuts it | S | 2.0 |
 | 107 | Hit variation is a fixed cycle (every 15 jabs, 10 heavies) | S | 2.0 |
 | 108 | A possible click when a noise burst runs off the end of its buffer (not heard) | S | 2.0 |
@@ -385,7 +385,7 @@ Frame loop (the 0.05 s clamp, the 5-tick accumulator cap, interpolation), hit st
 
 ## A sixth look, after the ambience complaint
 
-Status after Sprint 30: the ambience redesign and items 90 to 99 are built; 100 to 113 are open. Two reviews (audio; gameplay, onboarding and the Sprint 29 code), line numbers at `9d35207`. Confirmed by reading unless marked "guess"; none touch the sim.
+Status after Sprint 30: the ambience redesign and items 90 to 99 are built, and 105 with the ambience (`musicTick` and `musicSting` return early when muted or at zero). Sprint 31 takes 100 to 103; 104 and 106 to 113 are open. Two reviews (audio; gameplay, onboarding and the Sprint 29 code), line numbers at `9d35207`. Confirmed by reading unless marked "guess"; none touch the sim.
 
 ### The ambience (item 89, built first)
 
