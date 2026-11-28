@@ -1727,3 +1727,36 @@ Whoosh, on the decoded sample (Hann-windowed periodogram, 200 to 7000 Hz): flatn
 - The whoosh test first asserted the sample's own peak was -14 dBFS; the decoded peak is -10.5 because the game rescales every clip to its `PEAK` entry, so the check is now "not silent".
 - Not done on purpose: the first-time hints (item 100) lost the tie at 2.7 and lead the next sprint.
 - Not checked: how the hum, the crowd and the whoosh sound; the Italian strings (`medal_none_*`, the goal line, the watchdog message, the training tips and offer, `Esci dalla palestra`); the training pause card on a real phone.
+
+## Sprint 31: first-time hints, honest tests, medal goals, one mode flag, and six Tier 4 items
+
+The next ten in ranking order: items 100 to 103 from the sixth look, then Tier 4's 41 to 46. Item 105 (muted music still scheduling notes) had already gone in with the Sprint 30 ambience, so it took no slot. No sim code was touched.
+
+| # | Item | What it does | Test |
+| --- | --- | --- | --- |
+| 100 | First-time hints | one line each, once ever, in the tutor's place after it: the first red mark (and its tone), stamina under a jab's cost, a press stamina refused; `sublevel-hints` bitmask; none under Autoplay or in training | `first_time_hints_show_once` |
+| 101 | Honest tests | heartbeat needs two beats 0.7 s apart; the tell test waits for the foe's own mark; the limiter test walks the live graph (connections recorded by `cdp-session.mjs`); the medal test plays a real bout first; the CPU test times the rest of the frame | each shown failing on a broken copy: one beat, a second route around the limiter, a dead `thrown` counter |
+| 102 | Medal goals | count and next reward on the title card, the foe's medals and goals on the dossier, NEW on the win card, "n new" on the title until seen; gold shoes at 9 medals, gold hand wraps and a warmer key light at 18, derived from the count (no save change) | `medals_lead_to_goals_and_rewards` |
+| 103 | One mode | `G.mode` and `setMode()`; the old flags are getters and setters over it; the four hand resets and four entries go through `setMode` | `one_mode_flag_for_practice_pass2_and_training` |
+| 41 | Repo hygiene | `CHANGELOG.md` brought up from Sprint 13 to 31; `npm run probes` lists every probe with its last-checked status; `s9-story-probe.mjs` removed (referenced nowhere) | run by hand |
+| 42 | Phone vibration | `rumble()` drives `navigator.vibrate` on a touch screen with no pad, length from strength times the slider; not before the first tap | `phone_vibration_follows_the_rumble_slider` |
+| 43 | Controls card | keys as bound (escaped), pad, touch, move costs, what to watch; from the title links and the pause menu, and back | `controls_card_from_title_and_pause` |
+| 44 | Save code | `SL3-` plus base64 JSON; copy to the clipboard and the field; load through migrate and sanitize, asks once | `save_code_copies_and_loads_progress` |
+| 45 | Voice variety | two or three phrasings per word (first time the classic one, then never twice running); clip lists and numbered names; `canPlayType` skips a format the browser cannot play | `voice_lines_vary_and_clips_can_be_lists` |
+| 46 | Page weight | `npm run weight` in CI: gzip of the tracked files under `index.html`, `lib/`, `assets/`, `audio/` against 1,885,000 bytes | shown failing with a lower limit |
+
+### Numbers
+
+- Bout table unchanged: 90.5 / 69.0 / 40.5 / 37.0 / 30.5 / 21.0; second pass 71.5 / 54.5 / 14.5 / 17.0 / 12.0 / 11.0; `jabAnswered` 30.4 / 7.1 / 4.4 / 13.3 / 10.3 / 4.0.
+- Page weight: 1,794,185 bytes gzip (5.84 MB raw, 21 files) measured early in the sprint, 1,798,536 at its end (95.4 percent of the limit); `lib/babylon.js` 707 KB, the fighter model twice (the `.glb` and its base64 `.js`) 778 KB, `index.html` 96 KB.
+- CPU of the frame parts outside `scene.render`, summed, worst place: 1.32 ms (bout 1: crowd 0.67, ambient light 0.55, skin 0.09, audio 0.007 ms); ceiling 4 ms. The sim tick stays near 0.003 ms.
+- The real-bout medal check: 6 presses, 6 thrown, 6 landed, 0 hits, 2.5 s, mask 7.
+- The 18-medal light grade, measured on a screenshot (mean colour of the floor band, 0 to 255): 35.9 / 42.7 / 43.5 without, 37.7 / 44.4 / 44.1 with. That is too small to see, so the visible reward is the gold hand wraps (`tuning/s31-medal-reward-before.jpg`, `-after.jpg`).
+
+### What it took
+
+- **The gold tie was invisible.** The skinned fighter's palette has no tie; only `?skin=0` draws one. The 9-medal reward became gold shoes (both models draw shoes), with the tie gold too where there is one.
+- **The light grade did nothing visible.** My first measurement showed no change at all, because the shot never re-applied the lights (`applyEnv` returns early for the same place). Measured properly, a strengthened grade moved the floor by about 1.5 levels in 255. The arena unlocks use the same kind of change; see the backlog.
+- **A test reached a real browser refusal:** calling `navigator.vibrate` before any tap logs "Blocked call", which fails the test as a page error. The game now checks `navigator.userActivation` first.
+- **My own NEW marker broke a Sprint 29 test** ("Untouched · new · Sharp" no longer matched "Untouched · Sharp"), and read badly; it is now a suffix, "Untouched NEW".
+- **The commits are split after the fact.** The items were built in one working tree; the per-item commits were made by peeling items off the final file in reverse order, and every intermediate `index.html` was checked to parse. The full regression ran on the final tree, the item tests ran on their own as each item was built, and items 100 and 101 were committed after a full run of their own.

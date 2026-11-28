@@ -65,12 +65,12 @@ Every item below, best first. Score is value (1 to 5, counting risk removed) div
 | 38 | A limiter on `master` and a longer music lookahead (measure first) (built in Sprint 29) | S+ | 2.0 |
 | 39 | Tap targets of 44 px on touch (built in Sprint 29) | S+ | 2.0 |
 | 40 | CI hygiene: split QA tools from the regression install, check `lib/babylon.js` against a rebuild, pin Chrome (built in Sprint 29) | S+ | 2.0 |
-| 41 | Repo hygiene: `CHANGELOG.md` and a `probes` script (Sprint 31) | S | 2.0 |
-| 42 | Mobile haptics (Sprint 31) | S | 2.0 |
-| 43 | Controls reference card (Sprint 31) | S | 2.0 |
-| 44 | Progress export and import (Sprint 31) | S | 2.0 |
-| 45 | Voice variety (and which clip formats play everywhere) (Sprint 31) | S | 2.0 |
-| 46 | Page weight budget in CI (Sprint 31) | S | 2.0 |
+| 41 | Repo hygiene: `CHANGELOG.md` and a `probes` script (built in Sprint 31) | S | 2.0 |
+| 42 | Mobile haptics (built in Sprint 31) | S | 2.0 |
+| 43 | Controls reference card (built in Sprint 31) | S | 2.0 |
+| 44 | Progress export and import (built in Sprint 31) | S | 2.0 |
+| 45 | Voice variety (and which clip formats play everywhere) (built in Sprint 31) | S | 2.0 |
+| 46 | Page weight budget in CI (built in Sprint 31) | S | 2.0 |
 | 47 | Difficulty descriptions in the settings | S | 2.0 |
 | 48 | Credits note on the voice | S | 2.0 |
 | 49 | Pick the language on the first visit | S | 2.0 |
@@ -134,10 +134,10 @@ Every item below, best first. Score is value (1 to 5, counting risk removed) div
 
 | # | Item | Size | Score |
 | --- | --- | --- | --- |
-| 100 | First-time hints: the red mark, its sound, the stamina bar, a denied press (one-shot, saved) (Sprint 31) | S+ | 2.7 |
-| 101 | Sprint 29 tests that pass while wrong (heartbeat repeat, a real foe tell, the live limiter, medal counters, the CPU test's missing frame parts) (Sprint 31) | S+ | 2.0 |
-| 102 | Medals are write-only: a goal on the dossier and title, a mark on new ones, one outfit or arena grade at 9 and 18 (Sprint 31) | S+ | 2.0 |
-| 103 | One `G.mode` in place of `practice`, `pass2` and `train` reset by hand in four places (Sprint 31) | S+ | 2.0 |
+| 100 | First-time hints: the red mark, its sound, the stamina bar, a denied press (one-shot, saved) (built in Sprint 31) | S+ | 2.7 |
+| 101 | Sprint 29 tests that pass while wrong (heartbeat repeat, a real foe tell, the live limiter, medal counters, the CPU test's missing frame parts) (built in Sprint 31) | S+ | 2.0 |
+| 102 | Medals are write-only: a goal on the dossier and title, a mark on new ones, one outfit or arena grade at 9 and 18 (built in Sprint 31) | S+ | 2.0 |
+| 103 | One `G.mode` in place of `practice`, `pass2` and `train` reset by hand in four places (built in Sprint 31) | S+ | 2.0 |
 | 104 | Hat noise: two white-noise loops run forever even with the drums at zero (harshness is a guess) | S | 2.0 |
 | 105 | Muted or zero-volume music still schedules notes (built in Sprint 30, with the ambience) | S | 2.0 |
 | 106 | A hit shortens the voice's duck; a jab during FIGHT cuts it | S | 2.0 |
@@ -385,7 +385,7 @@ Frame loop (the 0.05 s clamp, the 5-tick accumulator cap, interpolation), hit st
 
 ## A sixth look, after the ambience complaint
 
-Status after Sprint 30: the ambience redesign and items 90 to 99 are built, and 105 with the ambience (`musicTick` and `musicSting` return early when muted or at zero). Sprint 31 takes 100 to 103; 104 and 106 to 113 are open. Two reviews (audio; gameplay, onboarding and the Sprint 29 code), line numbers at `9d35207`. Confirmed by reading unless marked "guess"; none touch the sim.
+Status after Sprint 30: the ambience redesign and items 90 to 99 are built, and 105 with the ambience (`musicTick` and `musicSting` return early when muted or at zero). Sprint 31 built 100 to 103; 104 and 106 to 113 are open. Two reviews (audio; gameplay, onboarding and the Sprint 29 code), line numbers at `9d35207`. Confirmed by reading unless marked "guess"; none touch the sim.
 
 ### The ambience (item 89, built first)
 
@@ -425,4 +425,12 @@ The bed was four looping noise sources (a 4 s random-noise buffer through a 380 
 - **`tools/audio-probe.mjs` had been reading nothing since Sprint 22** (it never pressed Play, and read a `stems` field that did not exist). Fixed for the ambience; the other older probes (`input-probe`, `combat-probe`, `cam-probe`, `portrait`) may have the same age. Check which still run. Small.
 - **The crowd reaction levels and chances were set from numbers, not ears:** jab and block answer 15 and 10 percent of the time, a heavy 60, a dodge 30, the knockout always; `MIX.crowdReact = 0` turns it off. Yours.
 - **Headless Chrome here reports an Italian `navigator.language`,** so anything keyed on it (the loading message) shows Italian in the tests. The language is not picked on the first visit yet (item 49).
+
+## Found while building Sprint 31
+
+- **The arena grades may be as hard to see as the gold lights were.** The 18-medal reward first changed only the lights; even a strengthened grade (exposure +0.06, warmer bulbs and key light) moved the floor's mean colour in a screenshot by about 1.5 levels in 255. That is why the visible part of the reward is gold hand wraps. The three arena unlocks (`applyArena` 1 to 3) use the same kind of change: measure them the same way (mean colour of the floor and the fighters, before and after) and make them visible or drop the claim. Small.
+- **The fighter model has no tie.** `OUTFITS.exec` and every look's `tie` only show on the procedural fighter (`?skin=0`); the skinned model's palette has skin, eyes, hair, shirt, pants and shoes. The Executive outfit therefore looks like the Auditor's on the default model. Small, needs a look.
+- **`navigator.vibrate` before the first tap logs a console error** ("Blocked call..."), so the game now checks `navigator.userActivation`. Any future API that needs a gesture should get the same check.
+- **Old probes, checked once (`npm run probes` keeps the list):** `autoplay-probe`, `cam-probe`, `key-probe` and `step-probe` were still running at 90 s (autoplay plays real-time fights; the others may just be slow, or stuck); `voice-probe` exits cleanly but reads -47 dB throughout, so it seems to measure silence; `pose-probe` reports `walk: -1`; `portrait` once failed deleting its Chrome profile (its own `rmSync` has no retry). `s9-story-probe` failed and was referenced nowhere, so it is gone. Small.
+- **The pause menu gained a button (Controls).** It fitted an 844 x 390 phone by 5 px in Sprint 29; the regression's layout checks pass, but look at it on a real phone. Yours.
 
