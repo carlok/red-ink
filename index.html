@@ -93,7 +93,7 @@ body{margin:0;background:var(--floor);color:var(--paper);font-family:var(--f-bod
 .snd{pointer-events:auto;font:600 11px var(--f-data);letter-spacing:.12em;text-transform:uppercase;background:rgba(10,10,11,.55);color:var(--paper);border:1px solid var(--mute);padding:7px 10px;cursor:pointer}
 .is-touch .keys{display:none}
 /* touch: a control a thumb has to hit is at least 44 px high (WCAG 2.5.5, Apple's guideline); a row that is a label is the whole target */
-.is-touch .bind,.is-touch .btn2,.is-touch .snd,.is-touch .tutor button,.is-touch .pauseCard button,.is-touch .pauseCard label,.is-touch .tuneRow,.is-touch select,.is-touch input[type=range]{min-height:44px;box-sizing:border-box}
+.is-touch .bind,.is-touch .btn2,.is-touch .snd,.is-touch .tutor button,.is-touch .pauseCard button,.is-touch .pauseCard label,.is-touch .tuneRow,.is-touch select,.is-touch input[type=range],.is-touch #saveCode{min-height:44px;box-sizing:border-box}
 .is-touch .bind,.is-touch .btn2,.is-touch .snd{display:inline-flex;align-items:center;justify-content:center}
 .is-touch .pauseCard button,.is-touch .pauseCard label{display:flex;align-items:center;gap:8px}
 .is-touch .tuneRow input[type=checkbox],.is-touch .pauseCard input[type=checkbox]{width:22px;height:22px;flex:none}
@@ -143,12 +143,15 @@ dl.rows dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .bind kbd{font:inherit}
 .rumble{font:600 11px var(--f-data);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);gap:8px}
 #rumble{width:140px;accent-color:#111}
+.saveRow{flex-wrap:wrap}
+#saveCode{flex:1 1 140px;min-width:0;font:600 11px var(--f-data);padding:6px;border:1px solid var(--ink);background:#fff;color:#111}
 .avatar small.err{color:#a02a18}
 .go{width:calc(100% - 40px);margin:4px 20px 0;font:800 clamp(22px,6.4vw,28px)/1 var(--f-display);letter-spacing:.05em;text-transform:uppercase;background:var(--ink);color:var(--tape);border:0;padding:14px 18px;cursor:pointer;text-align:left;display:flex;justify-content:space-between;gap:12px}
 .go:hover{background:#000}
 #eHp{background-color:var(--stain);background-image:repeating-linear-gradient(-45deg,#d0432b 0 5px,#f0c400 5px 8px)}
 .tutor{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(460px,calc(100% - 32px));background:#0a0a0b;color:var(--paper);border:2px solid var(--tape);padding:10px 12px;display:flex;gap:12px;align-items:center;justify-content:space-between;pointer-events:auto;z-index:4}
 .tutor p{margin:0;font:600 14px/1.35 var(--f-data)}
+.hint{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(460px,calc(100% - 32px));box-sizing:border-box;margin:0;background:#0a0a0b;color:var(--paper);border:2px solid var(--stain);padding:10px 12px;font:600 14px/1.35 var(--f-data);pointer-events:none;z-index:4}   /* a one-shot hint sits where the tutor sat, after it */
 .tutor button{font:800 14px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;background:var(--tape);color:#111;border:0;padding:10px 12px;cursor:pointer}
 .pause{position:absolute;inset:0;display:flex;background:rgba(8,8,9,.55);z-index:5;overflow-y:auto}   /* flex and a card with margin:auto: centred when it fits, scrollable from the top when it does not */
 .pauseCard{margin:auto;width:min(360px,calc(100% - 32px));background:var(--paper);color:var(--ink);padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:8px 8px 0 var(--tape)}
@@ -255,6 +258,7 @@ dl.rows dd a{color:inherit}
     <p id="tutorText"></p>
     <button id="tutorGo" type="button">Got it</button>
   </div>
+  <p class="hint" id="hint" role="status" aria-live="polite" hidden></p>
   <div class="pause" id="pause" hidden>
     <div class="pauseCard">
       <h2 id="pauseTitle">Paused</h2>
@@ -263,6 +267,7 @@ dl.rows dd a{color:inherit}
       <button id="restart" type="button">Restart bout</button>
       <button id="leaveTrain" type="button" class="quiet" hidden>Leave training</button>
       <button id="quitTitle" type="button" class="quiet">Quit to title</button>
+      <button id="pauseControls" type="button" class="quiet">Controls</button>
       <button id="pauseCredits" type="button" class="quiet">Credits</button>
       <label for="lessMotion2"><input id="lessMotion2" type="checkbox"> Less motion</label>
       <label for="pMusic"><input id="pMusic" type="checkbox" checked> Music</label>
@@ -328,6 +333,7 @@ dl.rows dd a{color:inherit}
             <label class="tuneRow rumble" for="autoOn"><input id="autoOn" type="checkbox"> Autoplay (the AI fights for you)</label>
             <div class="tuneRow"><button type="button" class="bind" id="logExport">Export playtest log</button><button type="button" class="bind" id="logClear">Clear log</button></div>
             <div class="tuneRow"><button type="button" class="bind" id="resetBtn">Reset progress</button></div>
+            <div class="tuneRow saveRow"><button type="button" class="bind" id="saveCopy">Copy save code</button><input id="saveCode" type="text" spellcheck="false" autocomplete="off" aria-label="Save code" placeholder="Paste a save code"><button type="button" class="bind" id="saveLoad">Load code</button></div>
           </div>
           <small id="avHint">Export a cartoon avatar as GLB (MetaPerson or Avaturn), then pick it here or drop it anywhere on this page.</small>
         </div>
@@ -338,6 +344,7 @@ dl.rows dd a{color:inherit}
       <button class="btn2 cardMenu" id="cardMenu" type="button">Menu &middot; Esc</button>
       <div class="cardLinks" id="cardLinks" hidden>
         <button class="btn2" id="linkCredits" type="button">Credits</button>
+        <button class="btn2" id="linkControls" type="button">Controls</button>
         <button class="btn2" id="linkTrain" type="button">Training</button>
         <button class="btn2" id="linkPractice" type="button" hidden>Practice</button>
         <button class="btn2" id="linkOut" type="button">Clock out</button>
@@ -488,6 +495,15 @@ const STR={
   reset_btn:{en:'Reset progress',it:'Azzera i progressi'},
   reset_confirm:{en:'Sure? Click again',it:'Sicuro? Clicca ancora'},
   reset_done:{en:'Progress reset',it:'Progressi azzerati'},
+  save_copy:{en:'Copy save code',it:'Copia codice salvataggio'},
+  save_copied:{en:'Copied',it:'Copiato'},
+  save_shown:{en:'Code below: copy it',it:'Codice qui sotto: copialo'},
+  save_load:{en:'Load code',it:'Carica codice'},
+  save_ph:{en:'Paste a save code',it:'Incolla un codice salvataggio'},
+  save_aria:{en:'Save code',it:'Codice salvataggio'},
+  save_bad:{en:'Not a save code',it:'Non è un codice salvataggio'},
+  save_confirm:{en:'Replace your save? Click again',it:'Sostituire il salvataggio? Clicca ancora'},
+  save_loaded:{en:'Save loaded',it:'Salvataggio caricato'},
   out_btn:{en:'Quit',it:'Esci'},
   quit_btn:{en:'Quit',it:'Esci'},
   back_btn:{en:'Back',it:'Indietro'},
@@ -601,6 +617,25 @@ const STR={
   train_key_touch:{en:'Tap Dummy: stands to switch his guard',it:'Tocca Manichino: fermo per cambiare la sua guardia'},
   train_key_pad:{en:'Select toggles his guard',it:'Select attiva la sua guardia'},
   train_key_btn:{en:'Use the Dummy button to switch his guard',it:'Usa il pulsante Manichino per cambiare la sua guardia'},
+  reward_shoes:{en:'Gold shoes (9 medals)',it:"Scarpe d'oro (9 medaglie)"},
+  reward_lights:{en:'Gold hand wraps and warmer lights (18 medals)',it:'Fasce dorate alle mani e luci più calde (18 medaglie)'},
+  medal_next:{en:'next reward at {n}: {r}',it:'prossimo premio a {n}: {r}'},
+  medal_all:{en:'every reward earned',it:'tutti i premi ottenuti'},
+  medal_new:{en:'NEW',it:'NUOVA'},
+  medal_new_n:{en:'{k} new',it:'{k} nuove'},
+  medal_none_yet:{en:'none yet',it:'ancora nessuna'},
+  ctl_btn:{en:'Controls',it:'Comandi'},
+  ctl_stamp:{en:'Controls',it:'Comandi'},
+  ctl_title:{en:'How to fight',it:'Come si combatte'},
+  ctl_body:{en:'Every control, as you have them set now.',it:'Tutti i comandi, come li hai impostati ora.'},
+  ctl_keys:{en:'Keyboard',it:'Tastiera'},
+  ctl_pad:{en:'Pad',it:'Pad'},
+  ctl_touch:{en:'Touch',it:'Touch'},
+  ctl_watch:{en:'Watch for',it:'Attento a'},
+  ctl_stam:{en:'Stamina',it:'Resistenza'},
+  hint_tell:{en:'A red mark and a rising tone: he is about to swing. Block or dodge now.',it:'Un segno rosso e un tono che sale: sta per colpire. Para o schiva adesso.'},
+  hint_stam:{en:'The green bar under your health is stamina. Every move costs some, and it refills while you wait.',it:'La barra verde sotto la salute è la resistenza. Ogni mossa ne consuma un po\', e si ricarica mentre aspetti.'},
+  hint_deny:{en:'Not enough stamina: that press did nothing. Step back and let the bar refill.',it:'Resistenza insufficiente: quel colpo non è partito. Arretra e lascia ricaricare la barra.'},
   train_leave:{en:'Leave training',it:'Esci dalla palestra'},
   train_offer:{en:'Try the training room',it:'Prova la palestra'},
   practice_stamp:{en:'Practice',it:'Allenamento'},
@@ -715,7 +750,7 @@ function saveLang(){ try{ localStorage.setItem('sublevel-lang', lang); }catch(e)
 function paintLang(){
   document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on', b.dataset.lang===lang));
   const set=(id,k)=>{ const el=$(id); if(el) el.textContent=L(k); }, lab=(id,k)=>{ const el=$(id); if(el&&el.parentNode&&el.parentNode.lastChild) el.parentNode.lastChild.textContent=' '+L(k); };
-  set('pauseTitle','pause_title'); set('resume','resume_btn'); set('restart','restart_btn'); set('quitTitle','quit_btn'); set('pauseCredits','credits_btn');
+  set('pauseTitle','pause_title'); set('resume','resume_btn'); set('restart','restart_btn'); set('quitTitle','quit_btn'); set('pauseCredits','credits_btn'); set('saveCopy','save_copy'); set('saveLoad','save_load'); if($('saveCode')){ $('saveCode').placeholder=L('save_ph'); $('saveCode').setAttribute('aria-label',L('save_aria')); } set('pauseControls','ctl_btn'); set('linkControls','ctl_btn');
   if(!resetArmed) set('resetBtn','reset_btn');
   set('spPlayTxt','play_btn'); set('spCredits','credits_btn'); set('spKick','company_form'); set('spTitle','card_title_name');
   set('linkCredits','credits_btn'); set('cardMenu','card_menu'); set('voiceHear','voice_hear'); lab('voiceOn','voice_lbl'); lab('pVoice','voice_lbl'); lab('autoOn','auto_lbl'); lab('blockTog','blocktog_lbl'); lab('pBlockTog','blocktog_pause'); if($('cardAssist')&&!$('cardAssist').hidden&&G.lastCard&&G.lastCard.assist) $('cardAssist').textContent=L('assist_btn'); lab('pAuto','auto_pause'); if($('voiceSel')&&$('voiceSel').options[0]) $('voiceSel').options[0].textContent=L('voice_auto'); set('linkOut','out_btn'); set('menuBtn','menu_btn');
@@ -785,6 +820,10 @@ function sanitizeProgress(p){
   return p;
 }
 let progress=progressDefaults();
+/* Medal rewards, derived from the medal count each time they are needed (no save field): gold shoes at 9 (and a gold tie on the
+   procedural fighter, which has one); gold hand wraps at 18, with the lights in every place a little warmer and brighter. */
+function medalTotal(p){ p=p||progress; return (p.medals||[]).reduce((n,m)=>n+((m&1)+((m>>1)&1)+((m>>2)&1)),0); }
+const MEDAL_REWARD=[{at:9,key:'reward_shoes'},{at:18,key:'reward_lights'}], GOLD='#c9a227';
 /* fight camera. frac: share of the screen height a fighter fills at close range (portrait uses fracPortrait).
    pad: metres of floor kept visible beside each fighter. lead: seconds of walking speed the aim runs ahead, so a chase stays in frame.
    yaw: how far the camera slides toward the player's back, so the opponent turns his face to it (0 is square on the side); follow: how fast the camera catches up, per second. A phone in portrait sees under 5 m across and needs the faster one.
@@ -1104,6 +1143,7 @@ function applyArena(id){
   key.diffuse.set(kc[0],kc[1],kc[2]);
   const warm=c=>{ c=c.slice(); if(id>=1){ c[1]=Math.min(1,c[1]*1.16); c[2]=Math.min(1,c[2]*1.25); } return c; };
   const ba=warm(ARENA_BASE.bulbA), bb=warm(ARENA_BASE.bulbB);
+  if(medalTotal()>=MEDAL_REWARD[1].at){ ipc.exposure+=.06; [ba,bb].forEach(c=>{ c[0]=Math.min(1,c[0]*1.1); c[1]=Math.min(1,c[1]*1.02); c[2]*=.45; }); kc[0]*=1.12; kc[1]*=1.02; kc[2]*=.62; key.diffuse.set(kc[0],kc[1],kc[2]); }   /* 18 medals: warmer, brighter lights (small: the floor's mean colour moves about 1.5 levels; the wraps are the visible part) */
   bulbA.diffuse.set(ba[0],ba[1],ba[2]); bulbB.diffuse.set(bb[0],bb[1],bb[2]);
 }
 /* Dress the room for a bout. The unlocked arena grades (applyArena) stay on top of the place's own light. */
@@ -1194,9 +1234,9 @@ function grantWin(boutIdx){
 function unlockLabel(boutIdx){ const u=UNLOCK_CHAIN[boutIdx]; return u?L(u.labelKey):''; }
 function syncPlayerOutfit(){
   if(!P||P.avatar) return;
-  const id=progress.outfit||'auditor';
+  const base=progress.outfit||'auditor', n=medalTotal(), gold=n>=MEDAL_REWARD[0].at, wraps=n>=MEDAL_REWARD[1].at, id=base+(gold?'+gold':'')+(wraps?'+wraps':'');
   if(P._outfitId===id) return;
-  const look=OUTFITS[id]||OUTFITS.auditor;
+  const look=Object.assign({},OUTFITS[base]||OUTFITS.auditor,gold?{shoes:GOLD,tie:GOLD}:{},wraps?{tape:GOLD,wrap:GOLD}:{});
   disposeFighter(P);
   P=makeFighter(look,true); P._outfitId=id; P.cfg={foe:'Auditor'}; P.speed0=4.4; P.reach=1; P.dmgMul=1;
   resetFighter(P,-2.3,Math.PI/2,100);
@@ -1621,7 +1661,12 @@ const blockWord=()=>L(blockToggle?'kw_toggle':'kw_hold');
 function loadAutoPrefs(){ try{ autoOn=localStorage.getItem('sublevel-auto')==='1'; }catch(e){} try{ if(new URLSearchParams(location.search).get('auto')==='1') autoOn=true; }catch(e){} }
 function saveAutoPrefs(){ try{ localStorage.setItem('sublevel-auto',autoOn?'1':'0'); }catch(e){} }
 function paintAuto(){ if($('autoOn')) $('autoOn').checked=autoOn; if($('pAuto')) $('pAuto').checked=autoOn; }
-const VOICE_TEXT={en:{fight:'Fight!',ko:'K.O.!',win:'You win!',lose:'You lose!',perfect:'Perfect!'},it:{fight:'Combatti!',ko:'K.O.!',win:'Hai vinto!',lose:'Hai perso!',perfect:'Perfetto!'}};
+/* Two or three phrasings per word. The first time a word is said it is the first one (the classic line); after that any other, never the same twice running. */
+const VOICE_TEXT={en:{fight:['Fight!','Begin!','Go!'],ko:['K.O.!','Knockout!','Down he goes!'],win:['You win!','Victory!','Winner!'],lose:['You lose!','Defeated!','Down and out!'],perfect:['Perfect!','Flawless!','Untouched!']},
+  it:{fight:['Combatti!','Via!','In guardia!'],ko:['K.O.!','Al tappeto!','Giù!'],win:['Hai vinto!','Vittoria!','Vincitore!'],lose:['Hai perso!','Sconfitto!','Al tappeto, tu!'],perfect:['Perfetto!','Impeccabile!','Intoccabile!']}};
+const voiceLast={};
+function voiceVary(list,key){ const n=list.length; if(n<2) return 0; let i; if(voiceLast[key]===undefined) i=0; else { i=Math.floor(Math.random()*(n-1)); if(i>=voiceLast[key]) i++; } voiceLast[key]=i; return i; }   /* render side: Math.random, never rng() */
+function voiceLine(word){ const l=VOICE_TEXT[lang]&&VOICE_TEXT[lang][word]; return l?l[voiceVary(l,lang+':'+word)]:''; }
 const VOICE_PREFER=['Daniel','Alex','Oliver','Arthur','Aaron','Gordon','Google UK English Male','Microsoft David','Microsoft Mark','Microsoft George','Luca','Cosimo'];
 const VOICE_MALE=/\b(daniel|alex|david|mark|george|james|thomas|oliver|arthur|aaron|gordon|rishi|luca|cosimo|male)\b/i,
   VOICE_FEMALE=/\b(female|samantha|karen|moira|tessa|zira|susan|hazel|fiona|victoria|allison|ava|serena|kate|catherine|alice|elsa|paola|federica|nicky|google us english|google italiano)\b/i,
@@ -1637,9 +1682,21 @@ function voicePick(list,lg,name){
   return ok.find(v=>!VOICE_FEMALE.test(v.name))||null;
 }
 const voiceClips={};
+/* Your recordings (assets/voice/voice.js): a word may name one file, a list of files, or numbered extra names (fight2, fight3) that join its list;
+   the clip played is picked like the phrasings above. A file this browser says it cannot play (canPlayType) is skipped, so the word falls back to the
+   browser voice instead of to silence. */
+const CLIP_TYPES={mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg; codecs=opus',wav:'audio/wav',webm:'audio/webm',flac:'audio/flac'};
 function voiceClipsInit(){
   const pack=window.SUBLEVEL_VOICE||{};
-  Object.keys(pack).forEach(w=>{ if(voiceClips[w]||!pack[w]) return; const a=new Audio(pack[w]); a.preload='auto'; a.addEventListener('error',()=>{ a.bad=true; }); voiceClips[w]=a; });
+  Object.keys(pack).forEach(k=>{
+    const m=k.match(/^([a-z]+?)(\d+)?$/), w=m?m[1]:k; if(!pack[k]) return;
+    [].concat(pack[k]).forEach(src=>{
+      if(typeof src!=='string'||!src) return; const list=voiceClips[w]||(voiceClips[w]=[]); if(list.some(a=>a._src===src)) return;
+      const a=new Audio(), ext=(src.split('?')[0].match(/\.(\w+)$/)||[])[1], type=ext&&!src.startsWith('data:')?CLIP_TYPES[ext.toLowerCase()]:'';
+      if(type&&a.canPlayType&&!a.canPlayType(type)) return;
+      a.src=src; a._src=src; a.preload='auto'; a.addEventListener('error',()=>{ a.bad=true; }); list.push(a);
+    });
+  });
 }
 /* The clip and the browser voice do not go through the audio graph, so suspending or muting it does not stop them. voiceCancel drops a line that is
    waiting on its delay, one being spoken and one being played: pause, mute, a hidden tab and Quit call it. */
@@ -1647,17 +1704,18 @@ let voiceTimer=0;
 function voiceCancel(){
   clearTimeout(voiceTimer); voiceTimer=0;
   try{ const ss=window.speechSynthesis; if(ss&&ss.cancel) ss.cancel(); }catch(e){}
-  Object.keys(voiceClips).forEach(w=>{ const a=voiceClips[w]; try{ if(a&&!a.paused){ a.pause(); a.currentTime=0; } }catch(e){} });
+  Object.keys(voiceClips).forEach(w=>voiceClips[w].forEach(a=>{ try{ if(a&&!a.paused){ a.pause(); a.currentTime=0; } }catch(e){} }));
 }
 function voiceClip(word,delay){
-  const a=voiceClips[word]; if(!a||a.bad||a.readyState<3) return false;
+  const ready=(voiceClips[word]||[]).filter(c=>!c.bad&&c.readyState>=3); if(!ready.length) return false;
+  const a=ready[voiceVary(ready,'clip:'+word)];
   const go=()=>{ try{ a.volume=clamp(volSfx,0,1); a.currentTime=0; const p=a.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} };
   if(delay){ clearTimeout(voiceTimer); voiceTimer=setTimeout(go,delay*1000); } else go(); return true;
 }
 function voiceSpeak(word,delay){
   const ss=window.speechSynthesis; if(!ss||!window.SpeechSynthesisUtterance||!VOICE_TEXT[lang]) return false;
   const v=voicePick(ss.getVoices?ss.getVoices():[],lang,voiceName); if(!v) return false;
-  const u=new SpeechSynthesisUtterance(VOICE_TEXT[lang][word]); u.voice=v; u.lang=v.lang; u.pitch=.7; u.rate=.95; u.volume=clamp(volSfx,0,1);
+  const u=new SpeechSynthesisUtterance(voiceLine(word)); u.voice=v; u.lang=v.lang; u.pitch=.7; u.rate=.95; u.volume=clamp(volSfx,0,1);
   const go=()=>{ try{ ss.cancel(); ss.speak(u); }catch(e){} };
   if(delay){ clearTimeout(voiceTimer); voiceTimer=setTimeout(go,delay*1000); } else go(); return true;
 }
@@ -2191,13 +2249,23 @@ function applyPose(f,dt){
   if(f.alert){
     const on=!!((f.ai&&f.ai.tell>0)||(f.state==='attack'&&f.atk&&f.atk.type==='heavy'&&f.atk.t<f.atk.def.a0));
     f.alert.setEnabled(on);
-    if(on&&!f._alertOn&&!f.isPlayer) cueTone('tell',240,520,.17,.1,'sawtooth');   /* the mark has a sound too: once, when it appears (render only) */
+    if(on&&!f._alertOn&&!f.isPlayer){ cueTone('tell',240,520,.17,.1,'sawtooth'); hint('tell'); }   /* the mark has a sound too: once, when it appears (render only) */
     f._alertOn=on;
   }
 }
 
 /* ---------- combat ---------- */
 const G={menuOpen:false,lastCard:null,showcase:null,state:'title',bout:0,t:0,ticks:0,trace:null,hitstop:0,shake:0,kick:new V3(0,0,0),kickV:new V3(0,0,0),roll:0,rollV:0,koSlow:0,koClock:0,cheer:0,koTimer:0,readyT:0,winner:null,camF:new V3(0,0,1),camR:new V3(1,0,0),log:{hits:0,blocks:0,dodges:0,corner:0}};
+/* One mode at a time, set in one place: story (the run), practice (a beaten foe again: no unlock, no medal), train (the training room, also practice),
+   pass2 (the second pass). G.practice, G.train and G.pass2 are kept as views of it for the playtest log and the tests; assigning one sets the mode. */
+G.mode='story';
+const MODES=['story','practice','train','pass2'];
+function setMode(m){ G.mode=MODES.includes(m)?m:'story'; if(m==='train') G.trainBlock=false; }
+Object.defineProperties(G,{
+  practice:{get(){ return G.mode==='practice'||G.mode==='train'; },set(v){ if(v){ if(G.mode!=='train') G.mode='practice'; } else if(G.practice) G.mode='story'; },enumerable:true},
+  train:{get(){ return G.mode==='train'; },set(v){ if(v) G.mode='train'; else if(G.mode==='train') G.mode='story'; },enumerable:true},
+  pass2:{get(){ return G.mode==='pass2'; },set(v){ if(v) G.mode='pass2'; else if(G.mode==='pass2') G.mode='story'; },enumerable:true}
+});
 /* dodges counts punches the player evaded; dodgeTries counts dodge presses (it was the only count before Sprint 27) */
 function resetLog(){ G.log={hits:0,blocks:0,dodges:0,dodgeTries:0,corner:0,thrown:0,landed:0,time:0,jabHit:0,jabBlock:0,jabDodge:0}; }   /* jab*: how the foe received the player's jabs (balance-run reads them) */
 function noteCorner(dt){
@@ -2544,7 +2612,7 @@ let denyT=0;
 function denyCue(){
   const now=performance.now(); if(now-denyT<250) return; denyT=now;
   const st=$('pSt'); if(st){ st.classList.remove('deny'); void st.offsetWidth; st.classList.add('deny'); }
-  playSample('ui',.55);
+  playSample('ui',.55); hint('deny');
 }
 window.addEventListener('keydown',e=>{
   const k=keyName(e);
@@ -2652,8 +2720,14 @@ if($('pVoice')) $('pVoice').addEventListener('change',e=>setVoiceOn(e.target.che
 if($('voiceSel')) $('voiceSel').addEventListener('change',e=>{ voiceName=e.target.value; saveVoicePrefs(); });
 if($('voiceHear')) $('voiceHear').addEventListener('click',()=>{ audioInit('click'); const keep=voiceOn; voiceOn=true; voiceSay('fight'); voiceOn=keep; });
 if(window.speechSynthesis&&window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged',voiceFillList);
+/* Rumble: the pad's dual motors when a pad is in use; otherwise, on a touch screen, the phone's vibration (navigator.vibrate: Android browsers;
+   iOS Safari has no such API, so nothing happens there). A phone has one motor and no strength, so the strength goes into the length:
+   about 15 ms for a punch you land, 40 for a jab you take, 120 for a heavy, 210 for the knockout, all times the Rumble slider. Not before the first tap (the browser refuses then, and logs an error). Never from the sim's rng(). */
+let hapticTouch=isTouch;
 function rumble(strong,weak,ms){
-  if(rumbleAmt<=0||padIdx<0||!navigator.getGamepads) return;
+  if(rumbleAmt<=0) return;
+  if(padIdx<0){ if(hapticTouch&&navigator.vibrate&&!(navigator.userActivation&&!navigator.userActivation.hasBeenActive)){ const len=Math.round(ms*strong*.5*rumbleAmt); if(len>=8) try{ navigator.vibrate(len); }catch(e){} } return; }
+  if(!navigator.getGamepads) return;
   const gp=navigator.getGamepads()[padIdx], v=gp&&gp.vibrationActuator;
   if(v&&v.playEffect){ try{ const p=v.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:strong*rumbleAmt,weakMagnitude:weak*rumbleAmt}); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
 }
@@ -2745,6 +2819,28 @@ function hideTutor(){
   tutorLeft=0;
   try{ localStorage.setItem('sublevel-tut','1'); }catch(e){}
 }
+/* One-shot hints for the lesson the key list leaves out: the foe's red mark (and its tone), the stamina bar, and a press that stamina refused.
+   Each shows once, ever (sublevel-hints, a bitmask), after the key-list tutor has gone, for HINT_S seconds. None under Autoplay (unless the
+   player has taken over) or in the training room, which has its own tip. A hint still queued when the fight ends is dropped. DOM only. */
+const HINT={tell:1,stam:2,deny:4};
+let HINT_S=5, hintQ=[], hintLeft=0, hintMask=null;
+function hintsSeen(){ if(hintMask===null){ try{ hintMask=parseInt(localStorage.getItem('sublevel-hints'),10)|0; }catch(e){ hintMask=0; } } return hintMask; }
+const hintOff=()=>G.train||(autoOn&&!G.autoTaken);
+function hint(name){
+  const b=HINT[name]; if(!b||(hintsSeen()&b)||hintQ.includes(name)||G.state!=='fight'||hintOff()) return;
+  hintQ.push(name);
+}
+function hintTick(real){
+  const el=$('hint'); if(!el) return;
+  const live=G.state==='fight'||G.state==='ready';
+  if(!live){ hintQ.length=0; if(hintLeft>0){ hintLeft=0; el.hidden=true; } return; }
+  if(hintLeft>0){ hintLeft-=real; if(hintLeft<=0) el.hidden=true; return; }
+  if(P&&G.state==='fight'&&P.stam<ATK.jab.cost) hint('stam');
+  if(!hintQ.length||G.state!=='fight'||tutorLeft>0||hintOff()) return;
+  const name=hintQ.shift(); hintMask=hintsSeen()|HINT[name];
+  try{ localStorage.setItem('sublevel-hints',String(hintMask)); }catch(e){}
+  el.textContent=L('hint_'+name); el.hidden=false; hintLeft=HINT_S;
+}
 function tutorInfo(){
   const words=tutorLine().split(/\s+/).filter(Boolean).length;
   return {words, seconds:TUTOR_S, shown:$('tutor')?!$('tutor').hidden:false};
@@ -2808,6 +2904,20 @@ function playGame(){
 }
 const lnk=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+t+'</a>';
 /* Credits as a card. back() says where Back goes: the title, or the pause menu it was opened from. */
+/* One card with every control: the keys as bound now, the pad, the touch buttons, what each move costs, and the two things to watch (the red mark,
+   the stamina bar). From the title card's links and the pause menu. The key names are escaped: a rebound key can be any character. */
+const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function controlsCard(back){
+  showCard({stamp:L('ctl_stamp'),kick:L('company_form'),title:L('ctl_title'),body:L('ctl_body'),
+    rows:[[L('ctl_keys'),escH(tutorLine('keys'))],[L('ctl_pad'),escH(tutorLine('pad'))],[L('ctl_touch'),escH(tutorLine('touch'))],
+          [L('train_costs'),['jab','heavy','dodge'].map(m=>L('kw_'+m)+' '+MOVE_COST[m]).join(' · ')],[L('ctl_watch'),L('hint_tell')],[L('ctl_stam'),L('hint_stam')]],
+    btn:L('back_btn'),go:back||titleCard});
+}
+function openControlsFromPause(){
+  if(G.menuOpen){ const prev=G.lastCard; closeMenu(); controlsCard(()=>{ showCard(prev); }); return; }
+  if($('pause')) $('pause').hidden=true;
+  controlsCard(()=>{ wrapEl.hidden=true; G.state='pause'; if($('pause')) $('pause').hidden=false; hudEl.hidden=false; if(isTouch) $('touch').hidden=false; });
+}
 function creditsCard(back){
   showCard({stamp:L('credits_stamp'),kick:L('company_form'),title:L('credits_title'),body:L('credits_body'),
     rows:[[L('cr_game'),'Carlo Perassi, Apache-2.0'],
@@ -2867,6 +2977,34 @@ function onResetClick(){
   setTimeout(()=>{ if(!resetArmed) b.textContent=L('reset_btn'); },2000);
 }
 if($('resetBtn')) $('resetBtn').addEventListener('click',onResetClick);
+/* A save code moves progress between devices by hand: SL3- and the save as base64 JSON. Copy puts it on the clipboard when the browser lets the page
+   (and always in the field, to copy by hand: file:// and older browsers refuse the clipboard). Load reads it through the same migrate and sanitize
+   steps as a stored save, asks once before it replaces the save, and says so when the text is not a save. Nothing leaves the device. */
+const SAVE_CODE='SL3-';
+function saveCode(){ return SAVE_CODE+btoa(unescape(encodeURIComponent(JSON.stringify(progress)))); }
+function readSaveCode(t){
+  t=String(t||'').trim(); if(!t.startsWith(SAVE_CODE)) return null;
+  try{ const p=JSON.parse(decodeURIComponent(escape(atob(t.slice(SAVE_CODE.length))))); return (p&&typeof p==='object'&&!Array.isArray(p))?Object.assign(progressDefaults(),migrateProgress(p)):null; }catch(e){ return null; }
+}
+function applyLoadedSave(p){
+  progress=p; saveProgressData(true); applyArena(progress.arena); syncPlayerOutfit(); skinEnsure(P);
+  if($('linkPractice')) $('linkPractice').hidden=!(progress.wins>0);
+}
+function flashBtn(id,key,back){ const b=$(id); if(!b) return; b.textContent=L(key); clearTimeout(b._t); b._t=setTimeout(()=>{ b.textContent=L(back); },2200); }
+let saveArmed=null;
+if($('saveCopy')) $('saveCopy').addEventListener('click',()=>{
+  const code=saveCode(), f=$('saveCode'); if(f){ f.value=code; }
+  const shown=()=>{ if(f){ try{ f.focus(); f.select(); }catch(e){} } flashBtn('saveCopy','save_shown','save_copy'); };
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(()=>flashBtn('saveCopy','save_copied','save_copy'),shown); else shown(); }catch(e){ shown(); }
+});
+function onSaveLoad(){
+  const f=$('saveCode'), p=readSaveCode(f&&f.value);
+  if(!p){ saveArmed=null; flashBtn('saveLoad','save_bad','save_load'); return; }
+  if(saveArmed!==f.value){ saveArmed=f.value; flashBtn('saveLoad','save_confirm','save_load'); return; }
+  saveArmed=null; applyLoadedSave(p); f.value=''; flashBtn('saveLoad','save_loaded','save_load');
+}
+if($('saveLoad')) $('saveLoad').addEventListener('click',onSaveLoad);
+if($('saveCode')) $('saveCode').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); onSaveLoad(); } });
 function openCreditsFromPause(){
   if(G.menuOpen){ const prev=G.lastCard; closeMenu(); creditsCard(()=>{ showCard(prev); }); return; }
   if($('pause')) $('pause').hidden=true;
@@ -2874,6 +3012,8 @@ function openCreditsFromPause(){
 }
 if($('quitTitle')) $('quitTitle').addEventListener('click',quitToTitle);
 if($('pauseCredits')) $('pauseCredits').addEventListener('click',openCreditsFromPause);
+if($('pauseControls')) $('pauseControls').addEventListener('click',openControlsFromPause);
+if($('linkControls')) $('linkControls').addEventListener('click',()=>{ audioInit('click'); SFX.ui(); controlsCard(titleCard); });
 if($('linkCredits')) $('linkCredits').addEventListener('click',()=>{ audioInit('click'); SFX.ui(); creditsCard(titleCard); });
 if($('linkPractice')) $('linkPractice').addEventListener('click',()=>{ audioInit('click'); SFX.ui(); practiceCard(0); });
 if($('linkOut')) $('linkOut').addEventListener('click',()=>{ clockOut(); });
@@ -2973,8 +3113,10 @@ function boutRows(i){
   return [[L('row_bout'),(i+1)+' / '+BOUTS.length],[L('row_opp'),c.foe+' · '+boutRole(c)],[L('row_tip'),boutTip(c)]];
 }
 function titleRows(){
-  if(isTouch) return [[L('row_move'),L('move_touch')],[L('row_strike'),L('strike_touch')],[L('row_defend'),L('defend_touch')]];
-  return [[L('row_move'),L('move_keys')],[L('row_strike'),strikeText()],[L('row_defend'),defendText()],[L('pad_row'),L('pad_hint')]];
+  const rows=isTouch?[[L('row_move'),L('move_touch')],[L('row_strike'),L('strike_touch')],[L('row_defend'),L('defend_touch')]]
+    :[[L('row_move'),L('move_keys')],[L('row_strike'),strikeText()],[L('row_defend'),defendText()],[L('pad_row'),L('pad_hint')]];
+  if(progress.wins>0) rows.push([L('row_medals'),medalTotal()+' / '+BOUTS.length*3+' · '+medalNext()+(G.medalsNew?' · '+L('medal_new_n').replace('{k}',G.medalsNew):'')]);
+  return rows;
 }
 /* The opponent dossier: shown before each bout. The next opponent stands in the place he will fight in, the camera walks all the way round him,
    and the card lists what he is good and bad at. The numbers are the bout's own table (BOUTS), ranked against the six, so a retune shows up. */
@@ -2992,6 +3134,8 @@ function dossierRows(c){
     return [L(d[0]),'<span class="pips" role="img" aria-label="'+n+' / 5">'+'&#9632;'.repeat(n)+'&#9633;'.repeat(5-n)+'</span>'+d[2](c)];
   }), k=c.introKey.replace('intro_','');
   rows.push([L('dos_style'),L('stl_'+c.style)],[L('dos_strength'),L('sw_'+k+'_s')],[L('dos_weak'),L('sw_'+k+'_w')],[L('row_tip'),boutTip(c)]);
+  const bi=BOUTS.indexOf(c);
+  if(bi>=0&&progress.wins>0){ const m=progress.medals[bi]|0; rows.push([L('row_medals'),(m?medalText(m,progress.medalsHard[bi]|0):L('medal_none_yet'))+' ('+popCount(m)+' / 3)'],[L('row_medal_goal'),medalGoals(bi)]); }
   return rows;
 }
 function showcaseOpponent(i){
@@ -3020,13 +3164,13 @@ const markTrainSeen=()=>{ try{ localStorage.setItem('sublevel-train','1'); }catc
 function leaveTraining(){
   if(!G.train) return;
   $('pause').hidden=true; hudEl.hidden=true; $('touch').hidden=true; if($('trainStrip')) $('trainStrip').hidden=true; if($('lowHp')) $('lowHp').hidden=true;
-  clearInput(); voiceCancel(); G.hitstop=0; G.shake=0; G.koSlow=0; G.state='card'; G.train=false; G.practice=false;
+  clearInput(); voiceCancel(); G.hitstop=0; G.shake=0; G.koSlow=0; G.state='card'; setMode('story');
   titleCard();
 }
 function trainingCard(){
   showCard({stamp:L('train_stamp'),kick:L('company_kick'),title:L('train_title'),body:L('train_note'),
     rows:[[L('train_costs'),['jab','heavy','dodge'].map(m=>L('kw_'+m)+' '+MOVE_COST[m]).join(' · ')],[L('row_tip'),trainTip()]],
-    btn:L('bout_btn'),go:()=>{ G.practice=true; G.train=true; G.trainBlock=false; markTrainSeen(); paintTrain(); maybeAutoFullscreen(); startBout(0); },
+    btn:L('bout_btn'),go:()=>{ setMode('train'); markTrainSeen(); paintTrain(); maybeAutoFullscreen(); startBout(0); },
     back:{label:L('back_btn'),go:()=>titleCard()}});
 }
 if($('linkTrain')) $('linkTrain').addEventListener('click',()=>{ audioInit('click'); SFX.ui(); trainingCard(); });
@@ -3036,13 +3180,13 @@ function practiceCard(i){
   const n=Math.min(progress.wins,BOUTS.length); if(n<1){ titleCard(); return; }
   i=((i%n)+n)%n; const c=BOUTS[i]; showcaseOpponent(i);
   showCard({stamp:L('practice_stamp'),kick:L('company_kick'),title:c.foe,body:boutPlace(c)+' · '+boutRole(c)+'. '+L('practice_note'),
-    rows:dossierRows(c),btn:L('bout_btn'),showcase:true,mood:'dossier',moodArg:i,go:()=>{ G.practice=true; maybeAutoFullscreen(); startBout(i); },
+    rows:dossierRows(c),btn:L('bout_btn'),showcase:true,mood:'dossier',moodArg:i,go:()=>{ setMode('practice'); maybeAutoFullscreen(); startBout(i); },
     assist:n>1?{label:L('practice_next'),go:()=>practiceCard(i+1)}:null,back:{label:L('back_btn'),go:()=>titleCard()}});
 }
 function practiceWinCard(){
   const i=G.bout, perfect=!!(G.log&&G.log.hits===0);
   showCard({stamp:L('practice_stamp'),kick:L('bout_stamp')+' '+(i+1),title:BOUTS[i].foe+L('win_down'),body:L('practice_done'),
-    rows:[[L('row_you'),fightLine()],[L('row_punches'),punchLine()]],btn:L('practice_again'),go:()=>{ G.practice=true; startBout(i); },
+    rows:[[L('row_you'),fightLine()],[L('row_punches'),punchLine()]],btn:L('practice_again'),go:()=>{ setMode('practice'); startBout(i); },
     back:{label:L('practice_back'),go:()=>practiceCard(i)},mood:'win'}); voiceSay(perfect?'perfect':'win',.45);
 }
 /* The second pass: a card per bout (no dossier, since its numbers are the first pass's), the win card that counts it, and the way on. */
@@ -3050,7 +3194,7 @@ function pass2Card(i){
   const c=BOUTS[i]; showcaseOpponent(i);
   showCard({stamp:L('pass2_stamp'),kick:L('bout_stamp')+' '+(i+1)+' / '+BOUTS.length,title:c.foe,body:boutPlace(c)+' · '+boutRole(c)+'. '+L('pass2_note'),
     rows:[[L('row_mod'),L(PASS2_MODS[i].key)],[L('row_tip'),boutTip(c)]],btn:L('bout_btn'),showcase:true,mood:'dossier',moodArg:i,
-    go:()=>{ G.pass2=true; maybeAutoFullscreen(); startBout(i); },back:{label:L('back_btn'),go:()=>titleCard()}});
+    go:()=>{ setMode('pass2'); maybeAutoFullscreen(); startBout(i); },back:{label:L('back_btn'),go:()=>titleCard()}});
 }
 function pass2WinCard(){
   const i=G.bout, last=i>=BOUTS.length-1, perfect=!!(G.log&&G.log.hits===0);
@@ -3062,7 +3206,7 @@ function pass2WinCard(){
     rows,btn:last?L('back_btn'):L('pass2_next'),go:()=>{ if(last) titleCard(); else pass2Card(i+1); },mood:'win'}); voiceSay(perfect?'perfect':'win',.45);
 }
 function introCard(i,lead){
-  G.practice=false; G.pass2=false; G.train=false;
+  setMode('story');
   const c=BOUTS[i]; showcaseOpponent(i);
   showCard({stamp:L('bout_stamp')+' '+(i+1)+' / '+BOUTS.length,kick:lead||L('company_kick'),title:c.foe,body:boutPlace(c)+' · '+boutRole(c)+'. '+L(c.introKey),
     rows:dossierRows(c),btn:L('bout_btn'),showcase:true,mood:'dossier',moodArg:i,go:()=>{ maybeAutoFullscreen(); startBout(i); }});
@@ -3078,13 +3222,14 @@ function continueAction(){
   return {label:L('continue_btn')+' '+(w+1)+' · '+BOUTS[w].foe,go:()=>{ if(w>=2) dockMission(()=>hubCard(w)); else hubCard(w); }};
 }
 function titleCard(){
-  G.practice=false; G.pass2=false; G.train=false;
+  setMode('story');
   $('linkPractice').hidden=!(progress.wins>0);
   showCard({stamp:L('card_title_stamp'),kick:L('company_form'),title:L('card_title_name'),
     body:L('card_title_body'),rows:titleRows(),avatar:true,links:true,btn:L('card_title_btn'),go:()=>introCard(0),assist:continueAction()});
+  G.medalsNew=0;   /* the title has said how many are new: the next visit counts from here */
 }
 function hubCard(nextIdx){
-  G.practice=false; G.pass2=false; G.train=false;
+  setMode('story');
   const n=BOUTS[nextIdx];
   showCard({stamp:L('hub_stamp'),kick:L('company_kick'),title:L('hub_title'),body:L('hub_body'),
     rows:[[L('row_rules'),L('rule_1')+' · '+L('rule_2')+' · '+L('rule_3')],[L('row_hub_next'),boutPlace(n)+' · '+n.foe],[L('row_opp'),n.foe+' · '+boutRole(n)],[L('row_tip'),boutTip(n)],[L('row_medals'),medalCount()+' / '+BOUTS.length*3],[L('row_medal_goal'),medalGoals(nextIdx)]],
@@ -3114,14 +3259,19 @@ function medalsEarned(i){
   return m;
 }
 const medalWhyNot=()=>G.assisted?'medal_none_auto':diff==='easy'?'medal_none_easy':'';
-const medalText=(m,hard)=>['untouched','sharp','quick'].filter(k=>m&MEDAL[k]).map(k=>L('medal_'+k)+(hard&MEDAL[k]?' ('+L('diff_hard')+')':'')).join(' · ')||L(medalWhyNot()||'medal_none');
+const medalText=(m,hard,fresh)=>['untouched','sharp','quick'].filter(k=>m&MEDAL[k]).map(k=>L('medal_'+k)+(hard&MEDAL[k]?' ('+L('diff_hard')+')':'')+((fresh||0)&MEDAL[k]?' '+L('medal_new'):'')).join(' · ')||L(medalWhyNot()||'medal_none');
 const medalGoals=i=>L('medal_goal').replace('{p}',Math.round(MEDAL_SHARP*100)).replace('{s}',MEDAL_QUICK_S[i]);
-const medalCount=()=>progress.medals.reduce((n,m)=>n+((m&1)+((m>>1)&1)+((m>>2)&1)),0);
+const medalCount=()=>medalTotal();
+/* the next reward still to earn, as a line: "next reward at 9: Gold shoes", or "every reward earned" */
+const medalNext=()=>{ const n=medalTotal(), r=MEDAL_REWARD.find(x=>n<x.at); return r?L('medal_next').replace('{n}',r.at).replace('{r}',L(r.key)):L('medal_all'); };
+const popCount=m=>(m&1)+((m>>1)&1)+((m>>2)&1);
 function winCard(){
   const i=G.bout, next=i+1, uLabel=unlockLabel(i);
-  const medals=medalsEarned(i), hardNow=diff==='hard'?medals:0; progress.medals[i]=(progress.medals[i]|0)|medals; progress.medalsHard[i]=(progress.medalsHard[i]|0)|hardNow;
-  const saved=grantWin(i);
-  const rows=[[L('row_you'),fightLine()],[L('row_punches'),punchLine()],[L('row_medals'),medalText(medals,hardNow)+' ('+medalCount()+' / '+BOUTS.length*3+')']], perfect=!!(G.log&&G.log.hits===0);
+  const medals=medalsEarned(i), hardNow=diff==='hard'?medals:0, had=progress.medals[i]|0, totalBefore=medalTotal(), fresh=medals&~had;
+  progress.medals[i]=had|medals; progress.medalsHard[i]=(progress.medalsHard[i]|0)|hardNow;
+  const saved=grantWin(i), totalNow=medalTotal(); G.medalsNew=(G.medalsNew|0)+popCount(fresh);
+  const rows=[[L('row_you'),fightLine()],[L('row_punches'),punchLine()],[L('row_medals'),medalText(medals,hardNow,fresh)+' ('+totalNow+' / '+BOUTS.length*3+')']], perfect=!!(G.log&&G.log.hits===0);
+  MEDAL_REWARD.forEach(r=>{ if(totalBefore<r.at&&totalNow>=r.at){ rows.unshift([L('row_unlock'),L(r.key)]); applyArena(progress.arena); } });
   if(perfect) rows.unshift([L('row_perfect'),L('perfect_v')]);
   if(uLabel) rows.unshift([L('row_unlock'),uLabel]);
   if(next<BOUTS.length) rows.unshift([L('row_next'),boutPlace(BOUTS[next])]);
@@ -3240,6 +3390,7 @@ function frame(){
   G.t+=dt;
   audioTick(real);
   if(tutorLeft>0){ tutorLeft-=real; if(tutorLeft<=0) hideTutor(); }
+  hintTick(real);
   pollPad();
   simSync(P); simSync(E);
   /* the knockout runs at 0.35x for its first 0.45 s; the result is decided by then, so no score can change */
@@ -3449,7 +3600,7 @@ function skinShade(m,L,o){
   /* hand wraps: the hand bones take a tape colour, light tape on dark skin and dark tape on light skin, so a fist reads against the body.
      The vertex colour multiplies the skin texel, so it is the tape colour over the skin colour. */
   let tape=null;
-  if(L&&L.skin&&SKIN.wraps&&!o.noTape){ const sk=C3.FromHexString(L.skin), tp=C3.FromHexString(labOf(L.skin)[0]>62?'#27272b':'#e6e1d3'); tape=[tp.r/Math.max(.05,sk.r),tp.g/Math.max(.05,sk.g),tp.b/Math.max(.05,sk.b)]; }
+  if(L&&L.skin&&SKIN.wraps&&!o.noTape){ const sk=C3.FromHexString(L.skin), tp=C3.FromHexString(L.tape||(labOf(L.skin)[0]>62?'#27272b':'#e6e1d3')); tape=[tp.r/Math.max(.05,sk.r),tp.g/Math.max(.05,sk.g),tp.b/Math.max(.05,sk.b)]; }
   const col=new Float32Array(n*4);
   for(let i=0;i<n;i++){
     const k=name[i], c=SKIN_SHADE[k], h=.5+.5*nor[i*3+1], t=((pos[i*3+1]-lo[k])/((hi[k]-lo[k])||1))*2-1, w=k==='skin'?1-h:0;
@@ -4213,7 +4364,7 @@ function poseStill(kind){
   else { E.state='hit'; E.hitSide=-1; E.stunT=.5; E.stunMax=.55; E.P={}; }
   return kind;
 }
-window.__sublevel={trainTip,pollPad,cardIdle:()=>audCardT,crashProbe2:{rearm:ms=>{ CRASH_REARM_MS=ms; },crashed:()=>crashed},bedInit,crowdReact,JAB_READ,step,aiIntent,resolveBodies,crashProbe:{frame:()=>engine.runRenderLoop(function boom(){ engine.stopRenderLoop(boom); throw new Error('test crash in frame'); }),timer:()=>setTimeout(()=>{ throw new Error('test crash in timer'); },0),promise:()=>{ Promise.reject(new Error('test crash in promise')); },reset:()=>{ crashed=false; $('noGL').hidden=true; }},buf,strike,ATK,binds,intent:()=>playerIntent(),pass2Card,PASS2_MODS,scaleCfg,setMoveCaps,G,CAM,SKIN,INPUT,MIX,STR,practiceCard,logRead,logFight,logJson,fightLine,tutorLine,setBlockToggle,diffNow:()=>diff,voiceSay,voicePick,voiceClipsInit,voiceFillList,setAutoOn,autoState:()=>({on:autoOn,taken:!!G.autoTaken}),musicMood:()=>MUS.mood,CROWD,crowd,introCard,titleCard,hubCard,showFinalCard,dockMission,BOUTS,play:playGame,toSplash,audioGraph:()=>({ac,master,limiter,limitOut,LIMIT,sfxGain,musicGain,roomGain,crowdGain,ambGain,BED,MUS,voices:()=>({snare:vSnare,kick:vKick,hat:vHat})}),skinLite,ENV,applyEnv,get envIdx(){return envIdx;},skinOn,skinFighter,randomLook,skinLooks,FLOOR_MIN,lookDeltas,lookOk,lookClash,lookSlots,colorDelta,LOOK_MIN,LOOK_UNIQUE,seed:s=>{ rng=mulberry32(s); },startBout,get P(){return P;},get E(){return E;},useAvatar,simMeet,probeAI,poseProbe,poseStill,audioReady:()=>audioInit(),audioState,audioMetrics,audioTick,setAudio,notePad:()=>audioInit('pad'),setUnlock:(v)=>{ unlock=v||''; },hit:()=>SFX.jab(),shakeMul,setLessMotion,pauseFight,resumeFight,restartBout,tutorInfo,setLang,storyMetrics,saveProbe,hubProbe,get progress(){return progress;},qaEndBout,qaClickGo,qaResetProgress,maybeAutoFullscreen,fullscreenProbe};
+window.__sublevel={voiceLines:{reset:()=>{ Object.keys(voiceLast).forEach(k=>delete voiceLast[k]); },line:voiceLine,clips:()=>voiceClips,TEXT:VOICE_TEXT},saveCode,readSaveCode,controlsCard,haptics:{touch:v=>{ hapticTouch=!!v; }},rumble,setMode,trainingCard,leaveTraining,frameParts:{updateSkin,crowdUpdate,updateFx,updateHud,updateAmbient,lowHealthCue,audioTick},hints:{state:()=>({mask:hintsSeen(),queue:hintQ.slice(),shown:!$('hint').hidden,text:$('hint').textContent,left:hintLeft}),reset:()=>{ hintMask=null; hintQ.length=0; hintLeft=0; $('hint').hidden=true; },dur:s=>{ HINT_S=s; }},trainTip,pollPad,cardIdle:()=>audCardT,crashProbe2:{rearm:ms=>{ CRASH_REARM_MS=ms; },crashed:()=>crashed},bedInit,crowdReact,JAB_READ,step,aiIntent,resolveBodies,crashProbe:{frame:()=>engine.runRenderLoop(function boom(){ engine.stopRenderLoop(boom); throw new Error('test crash in frame'); }),timer:()=>setTimeout(()=>{ throw new Error('test crash in timer'); },0),promise:()=>{ Promise.reject(new Error('test crash in promise')); },reset:()=>{ crashed=false; $('noGL').hidden=true; }},buf,strike,ATK,binds,intent:()=>playerIntent(),pass2Card,PASS2_MODS,scaleCfg,setMoveCaps,G,CAM,SKIN,INPUT,MIX,STR,practiceCard,logRead,logFight,logJson,fightLine,tutorLine,setBlockToggle,diffNow:()=>diff,voiceSay,voicePick,voiceClipsInit,voiceFillList,setAutoOn,autoState:()=>({on:autoOn,taken:!!G.autoTaken}),musicMood:()=>MUS.mood,CROWD,crowd,introCard,titleCard,hubCard,showFinalCard,dockMission,BOUTS,play:playGame,toSplash,audioGraph:()=>({ac,master,limiter,limitOut,LIMIT,sfxGain,musicGain,roomGain,crowdGain,ambGain,BED,MUS,voices:()=>({snare:vSnare,kick:vKick,hat:vHat})}),skinLite,ENV,applyEnv,get envIdx(){return envIdx;},skinOn,skinFighter,randomLook,skinLooks,FLOOR_MIN,lookDeltas,lookOk,lookClash,lookSlots,colorDelta,LOOK_MIN,LOOK_UNIQUE,seed:s=>{ rng=mulberry32(s); },startBout,get P(){return P;},get E(){return E;},useAvatar,simMeet,probeAI,poseProbe,poseStill,audioReady:()=>audioInit(),audioState,audioMetrics,audioTick,setAudio,notePad:()=>audioInit('pad'),setUnlock:(v)=>{ unlock=v||''; },hit:()=>SFX.jab(),shakeMul,setLessMotion,pauseFight,resumeFight,restartBout,tutorInfo,setLang,storyMetrics,saveProbe,hubProbe,get progress(){return progress;},qaEndBout,qaClickGo,qaResetProgress,maybeAutoFullscreen,fullscreenProbe};
 })();
 </script>
 </body>

@@ -243,6 +243,7 @@ async function runHttpSuite(cdp) {
       const fake = { voices: [v("Bahh", "en-US"), v("Samantha", "en-US"), v("Fred", "en-US"), v("Rishi", "en-IN"), v("Daniel", "en-GB"), v("Luca", "it-IT"), v("Alice", "it-IT")], spoken: [], cancel() {}, speak(u) { this.spoken.push({ text: u.text, voice: u.voice && u.voice.name, pitch: u.pitch, volume: u.volume }); }, getVoices() { return this.voices; }, addEventListener() {} };
       Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true }); const U = window.SpeechSynthesisUtterance; window.SpeechSynthesisUtterance = function (t) { this.text = t; };
       const say = (w) => { g.MUS.log = []; S.voiceSay(w); const src = g.MUS.log.find((x) => String(x).startsWith("voice-src:")); g.MUS.log = null; return src; };
+      S.voiceLines.reset();   /* the first time a word is said it is the classic line; later ones vary (voice_lines_vary) */
       o.malePreferred = say("fight") === "voice-src:browser" && fake.spoken[0].voice === "Daniel" && fake.spoken[0].text === "Fight!" && fake.spoken[0].pitch <= 0.8;
       o.picks = S.voicePick(fake.voices, "en", "").name === "Daniel" && S.voicePick([v("Bahh", "en-US"), v("Samantha", "en-US"), v("Zira", "en-US")], "en", "") === null && S.voicePick(fake.voices, "it", "").name === "Luca";
       S.setLang("it"); await sleep(50); fake.spoken.length = 0; say("fight"); o.italian = fake.spoken[0] && fake.spoken[0].text === "Combatti!" && fake.spoken[0].voice === "Luca" && $("fightBanner") === null; S.setLang("en"); await sleep(50);
@@ -647,7 +648,11 @@ async function runHttpSuite(cdp) {
       /* low health: red edge and a double thump while under 25 percent; still (no animation) under less motion; none when healthy */
       S.P.hp = 80; await raf(); await raf(); o.healthyNoEdge = $("lowHp").hidden;
       g.MUS.log = []; S.P.hp = 20; await raf(); await raf(); o.edgeShown = !$("lowHp").hidden && getComputedStyle($("lowHp")).animationName !== "none";
-      await sleep(1100); l = g.MUS.log.filter((x) => String(x).startsWith("cue:heart")); g.MUS.log = null; o.heartbeat = l.length >= 2 && l.length % 2 === 0;
+      /* a beat is two thumps logged at once, so one beat alone is not proof of a heartbeat: over 2.1 s (beats every 0.95 s) there must be at least two, and they must be apart */
+      const beats = []; let seen = 0; const t0 = performance.now();
+      while (performance.now() - t0 < 2100) { await raf(); const n = g.MUS.log.filter((x) => String(x).startsWith("cue:heart")).length; if (n > seen) { beats.push(performance.now()); seen = n; } }
+      l = g.MUS.log.filter((x) => String(x).startsWith("cue:heart")); g.MUS.log = null;
+      o.heartbeat = l.length >= 4 && l.length % 2 === 0 && l.length <= 8 && beats.length >= 2 && beats[1] - beats[0] > 700;
       S.setLessMotion(true); await raf(); o.stillUnderLessMotion = getComputedStyle($("lowHp")).animationName === "none"; S.setLessMotion(false);
       S.setAudio({ mute: true }); g.MUS.log = []; await sleep(1100); o.heartMuted = g.MUS.log.filter((x) => String(x).startsWith("cue:")).length === 0; g.MUS.log = null; S.setAudio({ mute: false });
       S.P.hp = 100; await raf(); await raf(); o.edgeGoes = $("lowHp").hidden;
@@ -668,7 +673,13 @@ async function runHttpSuite(cdp) {
       o.againForTheNext = (await tells(() => { S.E.ai.tell = 5; })) === 1;
       S.E.ai.tell = 0; await raf(); await raf();
       S.setAudio({ mute: true }); o.mutedSilent = (await tells(() => { S.E.ai.tell = 5; })) === 0; S.E.ai.tell = 0; S.setAudio({ mute: false }); await raf(); await raf();
+      /* a real tell: the foe's own AI raises the mark (Reyes' jab tell, or any foe's heavy windup), not the test; it sounds when the mark is up */
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); S.E.ai.cd = 0;
+      g.MUS.log = []; await __until(() => S.E.alert.isEnabled(), "the foe's own mark", 25000); await raf(); await raf();
+      const real = g.MUS.log.filter((x) => x === "cue:tell").length; g.MUS.log = null;
+      o.realTellSounds = real >= 1;
       /* the player's own heavy shows no mark and makes no sound */
+      S.E.ai.cd = 99;
       o.playerNone = (await tells(() => { S.P.state = "attack"; S.P.atk = { type: "heavy", def: S.ATK.heavy, t: 0.05, done: true }; })) === 0; S.P.state = "idle"; S.P.atk = null;
       return o; })()`, true);
     if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
@@ -855,10 +866,29 @@ async function runHttpSuite(cdp) {
       const stored = () => JSON.parse(localStorage.getItem("sublevel-progress"));
       const fight = async (bout, log, flags = {}) => { $("wrap").hidden = true; S.startBout(bout); await __until(() => G.state === "fight", "fight"); Object.assign(G, flags); Object.assign(G.log, log); const w = S.qaEndBout(true); await sleep(60); return { rows: $("cRows").textContent, title: $("cTitle").textContent, w }; };
       S.setLang("en"); S.setAutoOn(false); S.qaResetProgress();
+      /* a real bout: the player's own key presses fill G.log (thrown, landed, hits, time) and the medals come from those counters, not from a hand-written log.
+         The foe is held harmless (no swing, no stamina) and kept in reach, so the win is untouched and quick by construction. */
+      document.querySelector('[data-diff="normal"]').click();
+      { $("wrap").hidden = true; $("tutor").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "real fight");
+        const E = S.E, P = S.P, d = E.pos.subtract(P.pos); d.y = 0; d.normalize(); E.hp = S.ATK.jab.dmg * 6 - 1;   /* six landed jabs: enough punches for Sharp to count */
+        const kd = (k) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })), ku = (k) => window.dispatchEvent(new KeyboardEvent("keyup", { key: k, bubbles: true }));
+        const t0 = performance.now(); let presses = 0, last = 0;
+        while (G.state === "fight" && performance.now() - t0 < 30000) {
+          E.ai.cd = 99; E.ai.tell = 0; E.ai.pending = null; E.stam = 0; P.stam = 100;
+          P.pos.copyFrom(E.pos.subtract(d.scale(1.3))); P.pos.y = 0;
+          if (performance.now() - last > 480 && P.state === "idle") { kd("j"); ku("j"); presses++; last = performance.now(); }
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        await __until(() => G.state === "card" && !$("wrap").hidden, "win card", 8000);
+        const g = { ...G.log }, rule = (g.hits === 0 ? 1 : 0) | ((g.thrown >= 5 && g.landed / g.thrown >= 0.85) ? 2 : 0) | (g.time <= 26 ? 4 : 0);
+        o.realCounters = g.thrown >= 5 && g.thrown <= presses && g.landed >= 1 && g.landed <= g.thrown && g.hits === 0 && g.time > 0;
+        o.realMedals = stored().medals[0] === rule && (rule & 1) === 1 && $("cRows").textContent.includes("Untouched");
+        o.realLog = { presses, thrown: g.thrown, landed: g.landed, hits: g.hits, time: +g.time.toFixed(1), rule };
+        S.qaResetProgress(); }
       o.freshHasMedals = Array.isArray(S.progress.medals) && S.progress.medals.length === 6 && S.progress.medals.every((m) => m === 0) && S.progress.v === 4;
       /* an untouched, accurate, quick win: all three */
       let f = await fight(0, { hits: 0, thrown: 10, landed: 9, time: 20 });
-      o.allThree = stored().medals[0] === 7 && /Untouched · Sharp · Quick/.test(f.rows) && f.rows.includes("3 / 18");
+      o.allThree = stored().medals[0] === 7 && /Untouched( NEW)? · Sharp( NEW)? · Quick/.test(f.rows) && f.rows.includes("3 / 18");
       /* a worse win later keeps what was earned and shows none for itself */
       f = await fight(0, { hits: 3, thrown: 10, landed: 4, time: 90 });
       o.keptAndNoneThisTime = stored().medals[0] === 7 && /none this time/.test(f.rows);
@@ -900,6 +930,7 @@ async function runHttpSuite(cdp) {
   /* CPU time, not frame rate: a software-GL runner's frame rate says little, CPU cost is steadier. Measured on a Mac in headless Chrome: the sim tick
      (two steps, the AI and the body resolution) costs about 0.003 ms against a 16.7 ms frame, and the JS side of scene.render about 1.1 to 2.0 ms.
      The ceilings are 0.1 ms and 8 ms: far enough above for a slow CI runner, near enough to catch an accidental 30-fold (sim) or 4-fold (render) cost. */
+  const PARTS_MS = 4;   /* the frame parts outside scene.render, summed (measured below; see TUNING_LOG Sprint 31) */
   await test("cpu_time_per_sim_tick_and_render", async () => {
     const r = await cdp.eval(`(async () => {
       const S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), dt = 1 / 60, out = { sim: {}, render: {} };
@@ -921,10 +952,16 @@ async function runHttpSuite(cdp) {
         for (let i = 0; i < 30; i++) await new Promise((r) => requestAnimationFrame(r));
         const one = () => { const t0 = performance.now(); for (let i = 0; i < 60; i++) scene.render(); return (performance.now() - t0) / 60; };
         out.render["bout" + (bout + 1)] = +Math.min(one(), one(), one()).toFixed(2);
+        /* the rest of a frame's JS, which scene.render does not cover: skin, crowd, effects, HUD, ambient light, the low-health cue, audio */
+        const F = S.frameParts, parts = { skin: () => { F.updateSkin(S.P, dt); F.updateSkin(S.E, dt); }, crowd: () => F.crowdUpdate(dt), fx: () => F.updateFx(dt), hud: () => F.updateHud(), ambient: () => F.updateAmbient(dt), lowHealth: () => F.lowHealthCue(dt), audio: () => F.audioTick(dt) };
+        const each = {};
+        for (const [k, fn] of Object.entries(parts)) { const t = () => { const t0 = performance.now(); for (let i = 0; i < 120; i++) fn(); return (performance.now() - t0) / 120; }; t(); each[k] = +Math.min(t(), t(), t()).toFixed(3); }
+        out.parts = out.parts || {}; out.parts["bout" + (bout + 1)] = each;
+        out.partsSum = Math.max(out.partsSum || 0, +Object.values(each).reduce((a, b) => a + b, 0).toFixed(3));
       }
       return out; })()`, true, 300000);
     const slowSim = Object.entries(r.sim).filter(([, v]) => v > 0.1), slowRender = Object.entries(r.render).filter(([, v]) => v > 8);
-    if (slowSim.length || slowRender.length) throw new Error(JSON.stringify(r));
+    if (slowSim.length || slowRender.length || !(r.partsSum >= 0) || r.partsSum > PARTS_MS) throw new Error(JSON.stringify(r));
     return r;
   });
 
@@ -932,6 +969,15 @@ async function runHttpSuite(cdp) {
     const r = await cdp.eval(`(async () => {
       const S = window.__sublevel, o = {}; S.audioReady(); const g = S.audioGraph(), L = g.LIMIT;
       o.wired = !!g.limiter && !!g.limitOut && g.limiter.threshold.value === L.threshold && g.limiter.ratio.value === L.ratio && Math.abs(g.limitOut.gain.value - L.trim) < 1e-6;
+      /* the live graph, as the page built it (a recorder on connect() installed before load): master goes only to the limiter, the limiter only to its trim,
+         the trim to the speakers, and every route from a bus to the speakers passes through the limiter */
+      const outs = (n) => (n && n.__outs) || [], dst = g.ac.destination;
+      const routes = (n, seen = new Set()) => { if (n === dst) return [[n]]; if (seen.has(n)) return []; seen.add(n); return outs(n).flatMap((m) => routes(m, new Set(seen)).map((r) => [n, ...r])); };
+      o.recorded = Array.isArray(g.master.__outs);
+      o.masterOnlyToLimiter = outs(g.master).length === 1 && outs(g.master)[0] === g.limiter && outs(g.limiter).length === 1 && outs(g.limiter)[0] === g.limitOut && outs(g.limitOut).length === 1 && outs(g.limitOut)[0] === dst;
+      const buses = { sfx: g.sfxGain, music: g.musicGain, room: g.roomGain, crowd: g.crowdGain, amb: g.ambGain };
+      o.routes = Object.fromEntries(Object.entries(buses).map(([k, b]) => [k, routes(b).length]));
+      o.everyRouteLimited = Object.entries(buses).every(([, b]) => { const r = routes(b); return r.length >= 1 && r.every((p) => p.includes(g.limiter)); });
       /* the same chain, offline (no sound card needed): a steady tone at several levels */
       const run = async (amp) => {
         const oc = new OfflineAudioContext(1, 48000 * 2, 48000), os = oc.createOscillator(), a = oc.createGain(), c = oc.createDynamicsCompressor(), t = oc.createGain();
@@ -946,7 +992,7 @@ async function runHttpSuite(cdp) {
       o.beyondFullScaleHeld = over <= 0.9;
       o.numbers = { quiet: +quiet.toFixed(3), loud: +loud.toFixed(3), full: +full.toFixed(3), over: +over.toFixed(3) };
       return o; })()`, true);
-    const { numbers, ...checks } = r;
+    const { numbers, routes, ...checks } = r;
     if (!Object.values(checks).every(Boolean)) throw new Error(JSON.stringify(r));
     return r;
   });
@@ -1247,7 +1293,7 @@ async function runHttpSuite(cdp) {
       for (let i = 0; i < S.BOUTS.length; i++) {
         S.introCard(i); await sleep(250);
         const rows = [...$("cRows").querySelectorAll("dd")].map((d) => d.textContent), keys = rows.filter((t) => /^(sw_|stl_|dos_)/.test(t));
-        o.bouts.push({ title: $("cTitle").textContent === S.BOUTS[i].foe, rows: rows.length === 10, noMissingStrings: keys.length === 0, showcase: G.showcase === true && $("wrap").classList.contains("dossier"), playerHidden: !S.P.root.isEnabled() });
+        o.bouts.push({ title: $("cTitle").textContent === S.BOUTS[i].foe, rows: rows.length === (S.progress.wins > 0 ? 12 : 10),   /* two medal rows once a bout has been won */ noMissingStrings: keys.length === 0, showcase: G.showcase === true && $("wrap").classList.contains("dossier"), playerHidden: !S.P.root.isEnabled() });
       }
       $("go").click(); await sleep(300);
       o.afterGo = { state: G.state, showcaseCleared: G.showcase === null && !$("wrap").classList.contains("dossier"), playerBack: S.P.root.isEnabled() };
@@ -1619,6 +1665,207 @@ async function runHttpSuite(cdp) {
 async function runFileSuite(cdp) {
   activeCdp = cdp;
   await bootSublevel(cdp);
+  await test("first_time_hints_show_once", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const kd = (k) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })), ku = (k) => window.dispatchEvent(new KeyboardEvent("keyup", { key: k, bubbles: true }));
+      const fresh = () => { localStorage.removeItem("sublevel-hints"); S.hints.reset(); };
+      const go = async (bout) => { $("wrap").hidden = true; $("tutor").hidden = true; S.startBout(bout); await __until(() => G.state === "fight", "fight"); };
+      S.setLang("en"); S.setAutoOn(false); localStorage.setItem("sublevel-tut", "1"); S.hints.dur(.6); fresh();
+      /* stamina: below a jab's cost shows the stamina hint; a refused press queues the deny hint behind it */
+      await go(1); S.P.stam = 2; await __until(() => S.hints.state().shown, "stamina hint", 3000);
+      o.stamText = /stamina/.test(S.hints.state().text) && (S.hints.state().mask & 2) === 2;
+      S.P.stam = 2; kd("j"); ku("j"); o.denyQueued = S.hints.state().queue.includes("deny");
+      await __until(() => /did nothing/.test(S.hints.state().text) && S.hints.state().shown, "deny hint", 4000); o.denyShown = (S.hints.state().mask & 4) === 4;
+      /* the red mark: the first one the foe shows */
+      S.P.stam = 100; await __until(() => (S.hints.state().mask & 1) === 1, "tell hint", 25000); o.tellText = /red mark/.test(S.hints.state().text);
+      /* once, ever: the stored mask survives a new bout and nothing shows again */
+      await __until(() => !S.hints.state().shown, "hint gone", 3000);
+      S.hints.reset(); await go(1); S.P.stam = 2; await sleep(500); o.onceOnly = !S.hints.state().shown && localStorage.getItem("sublevel-hints") === "7";
+      /* not under Autoplay, not in training, not while the key-list tutor is up */
+      fresh(); S.setAutoOn(true); await go(1); S.P.stam = 2; await sleep(500); o.noneUnderAutoplay = !S.hints.state().shown && S.hints.state().mask === 0; S.setAutoOn(false);
+      fresh(); G.train = true; await go(0); G.train = true; S.P.stam = 2; await sleep(500); o.noneInTraining = !S.hints.state().shown && S.hints.state().mask === 0; G.train = false;
+      fresh(); localStorage.removeItem("sublevel-tut"); $("wrap").hidden = true; S.startBout(1); await __until(() => G.state === "fight", "fight");
+      S.P.stam = 2; await sleep(400); o.waitsForTutor = !$("tutor").hidden && !S.hints.state().shown; $("tutorGo").click(); await __until(() => S.hints.state().shown, "after tutor", 3000);
+      /* a queued hint is dropped when the fight ends */
+      S.hints.reset(); localStorage.removeItem("sublevel-hints"); S.hints.dur(30); await go(1); S.P.stam = 2; await __until(() => S.hints.state().shown, "shown", 3000);
+      S.qaEndBout(true); await sleep(100); o.goneOnCard = !S.hints.state().shown && S.hints.state().queue.length === 0;
+      S.setLang("it"); fresh(); await go(1); S.P.stam = 2; await __until(() => S.hints.state().shown, "it", 3000); o.italian = /resistenza/.test(S.hints.state().text); S.setLang("en");
+      S.qaEndBout(true); S.hints.dur(5); localStorage.setItem("sublevel-hints", "7"); S.hints.reset();
+      return o; })()`, true, 110000);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("medals_lead_to_goals_and_rewards", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const clean = { hits: 0, thrown: 10, landed: 10, time: 10 };
+      const fight = async (bout, log) => { $("wrap").hidden = true; $("tutor").hidden = true; S.startBout(bout); await __until(() => G.state === "fight", "fight"); Object.assign(G.log, log); S.qaEndBout(true); await sleep(60); return $("cRows").textContent; };
+      S.setLang("en"); S.setAutoOn(false); S.qaResetProgress(); document.querySelector('[data-diff="normal"]').click();
+      S.progress.wins = 1; S.titleCard(); await sleep(60);
+      o.titleCount = $("cRows").textContent.includes("0 / 18") && $("cRows").textContent.includes("next reward at 9: Gold shoes");
+      let rows = await fight(0, clean); o.newMarked = /Untouched NEW · Sharp NEW · Quick NEW/.test(rows);
+      rows = await fight(0, clean); o.notNewTwice = !/NEW/.test(rows) && /Untouched/.test(rows);
+      S.titleCard(); await sleep(60); o.titleSaysNew = $("cRows").textContent.includes("3 new");
+      S.titleCard(); await sleep(60); o.newClearedAfterTitle = !$("cRows").textContent.includes(" new");
+      /* the dossier: this foe's medals and what each needs */
+      S.practiceCard(0); await sleep(60); o.dossier = /Medals/.test($("cRows").textContent) && $("cRows").textContent.includes("(3 / 3)") && $("cRows").textContent.includes("under 26 s");
+      S.titleCard(); await sleep(60);
+      /* 8 medals, then three more: gold shoes, worn from the next bout */
+      S.progress.medals.splice(0, 6, 7, 7, 3, 0, 0, 0);   /* 3 + 3 + 2 = 8 */
+      rows = await fight(3, clean); o.shoesRow = rows.includes("Gold shoes (9 medals)");
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); o.shoesWorn = String(S.P._outfitId || "").endsWith("+gold") && S.P.L && S.P.L.shoes === "#c9a227" && !S.P.L.tape;
+      S.qaEndBout(true); await sleep(60);
+      /* 17, then one more: gold lights, and nothing left to earn */
+      S.progress.medals.splice(0, 6, 7, 7, 7, 7, 7, 3);   /* 17: the last bout lacks Quick */
+      rows = await fight(5, clean); o.lightsRow = rows.includes("Gold hand wraps and warmer lights (18 medals)");
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); o.wrapsWorn = String(S.P._outfitId || "").endsWith("+gold+wraps") && S.P.L.tape === "#c9a227"; S.qaEndBout(true); await sleep(60);
+      S.titleCard(); await sleep(60); o.allEarned = $("cRows").textContent.includes("18 / 18 · every reward earned");
+      S.setLang("it"); S.titleCard(); await sleep(60); o.italian = $("cRows").textContent.includes("tutti i premi ottenuti"); S.setLang("en");
+      S.qaResetProgress(); S.titleCard(); await sleep(60); o.resetClears = !$("cRows").textContent.includes("Medals");
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("one_mode_flag_for_practice_pass2_and_training", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const flags = () => [G.mode, !!G.practice, !!G.train, !!G.pass2].join();
+      S.setMode("train"); o.train = flags() === "train,true,true,false";
+      S.setMode("pass2"); o.pass2 = flags() === "pass2,false,false,true";
+      S.setMode("practice"); o.practice = flags() === "practice,true,false,false";
+      S.setMode("nonsense"); o.unknownIsStory = flags() === "story,false,false,false";
+      /* the old flags still work as setters, so nothing that assigns them breaks */
+      G.practice = true; o.setPractice = G.mode === "practice"; G.practice = false; o.clearPractice = G.mode === "story";
+      G.train = true; o.setTrain = G.mode === "train" && G.practice; G.train = false; o.clearTrain = G.mode === "story";
+      G.pass2 = true; G.practice = false; o.practiceFalseLeavesPass2 = G.mode === "pass2"; G.pass2 = false;
+      /* every card that used to reset the three by hand leaves story mode */
+      for (const [name, fn] of [["title", () => S.titleCard()], ["hub", () => S.hubCard(1)], ["intro", () => S.introCard(0)]]) { S.setMode("pass2"); fn(); await sleep(30); o["reset_" + name] = G.mode === "story"; }
+      S.setMode("train"); S.leaveTraining(); await sleep(30); o.reset_leaveTraining = G.mode === "story";
+      /* the buttons set the mode */
+      S.progress.wins = 2; S.practiceCard(0); await sleep(30); S.qaClickGo(); await __until(() => G.state === "fight" || G.state === "ready", "practice bout"); o.practiceGo = G.mode === "practice";
+      S.trainingCard(); await sleep(30); S.qaClickGo(); await __until(() => G.state === "fight" || G.state === "ready", "training"); o.trainGo = G.mode === "train" && G.trainBlock === false;
+      S.qaResetProgress(); S.titleCard(); await sleep(30); o.endsInStory = G.mode === "story";
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("phone_vibration_follows_the_rumble_slider", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const calls = [], had = Object.getOwnPropertyDescriptor(Navigator.prototype, "vibrate");
+      Object.defineProperty(navigator, "vibrate", { value: (v) => { calls.push(v); return true; }, configurable: true });
+      Object.defineProperty(navigator, "userActivation", { value: { hasBeenActive: true, isActive: false }, configurable: true });
+      const slider = (v) => { $("rumble").value = String(v); $("rumble").dispatchEvent(new Event("input", { bubbles: true })); };
+      const take = (fn) => { calls.length = 0; fn(); return calls.slice(); };
+      S.haptics.touch(true); slider(100);
+      o.land = JSON.stringify(take(() => S.rumble(0.3, 0.6, 90))) === "[14]";
+      o.ko = JSON.stringify(take(() => S.rumble(1, 1, 420))) === "[210]";
+      slider(50); o.half = JSON.stringify(take(() => S.rumble(1, 1, 420))) === "[105]";
+      slider(0); o.offAtZero = take(() => S.rumble(1, 1, 420)).length === 0;
+      slider(100); o.tooShortSkipped = take(() => S.rumble(0.1, 0.1, 90)).length === 0;   /* under 8 ms a phone motor does not move */
+      /* a real heavy taken in a fight */
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); S.P.state = "idle"; S.P.inv = 0;
+      o.heavyTaken = JSON.stringify(take(() => S.strike(S.E, S.P, S.ATK.heavy))) === "[120]";
+      S.haptics.touch(false); o.noneOffTouch = take(() => S.rumble(1, 1, 420)).length === 0;
+      /* before any tap the game does not call vibrate (the browser would refuse and log an error, which fails this test) */
+      Object.defineProperty(navigator, "userActivation", { value: { hasBeenActive: false, isActive: false }, configurable: true }); S.haptics.touch(true); o.notBeforeATap = take(() => S.rumble(1, 1, 420)).length === 0;
+      delete navigator.vibrate; delete navigator.userActivation;
+      S.rumble(1, 1, 420);   /* the real API, untapped headless page: must stay silent (no logged error) */
+      S.haptics.touch(false); S.qaEndBout(true); await sleep(60);
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("controls_card_from_title_and_pause", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const kd = (k) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+      const rebind = async (act, key) => { document.querySelector('[data-bind="' + act + '"]').click(); kd(key); await sleep(30); };
+      S.setLang("en"); S.titleCard(); await sleep(60);
+      $("linkControls").click(); await sleep(60);
+      const t = () => $("cRows").textContent;
+      o.fromTitle = $("cTitle").textContent === "How to fight" && t().includes("J jabs") && t().includes("Left stick") && t().includes("Tap Jab");
+      o.costs = t().includes("jab 10") && t().includes("heavy 24") && t().includes("dodge 16");
+      o.watch = t().includes("red mark") && t().includes("stamina");
+      S.qaClickGo(); await sleep(60); o.backToTitle = $("cTitle").textContent !== "How to fight" && !$("wrap").hidden;
+      /* rebinding shows at once, and an odd key is escaped, not read as HTML */
+      await rebind("jab", "<"); S.controlsCard(S.titleCard); await sleep(60); o.rebound = t().includes("< jabs") && !$("cRows").querySelector("dt + dd > *:not(.pips)");
+      await rebind("jab", "j");
+      /* from the pause menu, and back to the pause menu */
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); S.pauseFight();
+      $("pauseControls").click(); await sleep(60); o.fromPause = !$("wrap").hidden && $("pause").hidden && $("cTitle").textContent === "How to fight";
+      S.qaClickGo(); await sleep(60); o.backToPause = G.state === "pause" && !$("pause").hidden && $("wrap").hidden;
+      S.resumeFight(); S.qaEndBout(true); await sleep(60);
+      S.setLang("it"); S.controlsCard(S.titleCard); await sleep(60); o.italian = $("cTitle").textContent === "Come si combatte" && t().includes("Tastiera") && t().includes("J diretto"); S.setLang("en");
+      o.labels = $("linkControls").textContent === "Controls" && $("pauseControls").textContent === "Controls";
+      S.titleCard(); await sleep(30);
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("save_code_copies_and_loads_progress", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const stored = () => JSON.parse(localStorage.getItem("sublevel-progress"));
+      const code = (obj) => "SL3-" + btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+      S.setLang("en"); S.qaResetProgress(); S.progress.wins = 3; S.progress.medals.splice(0, 6, 7, 1, 0, 0, 0, 0); localStorage.setItem("sublevel-progress", JSON.stringify(S.progress));
+      $("saveCopy").click(); await sleep(150);
+      const c = $("saveCode").value; o.copied = c.startsWith("SL3-") && c === S.saveCode() && /Copied|Code below/.test($("saveCopy").textContent);
+      S.qaResetProgress(); o.resetFirst = S.progress.wins === 0;
+      /* load: the first click asks, the second replaces */
+      $("saveCode").value = c; $("saveLoad").click(); o.asks = /Replace your save/.test($("saveLoad").textContent) && S.progress.wins === 0;
+      $("saveLoad").click(); o.loaded = S.progress.wins === 3 && S.progress.medals[0] === 7 && stored().wins === 3 && /Save loaded/.test($("saveLoad").textContent) && $("saveCode").value === "";
+      /* not a save: says so, changes nothing */
+      $("saveCode").value = "hello"; $("saveLoad").click(); $("saveLoad").click(); o.badRefused = /Not a save code/.test($("saveLoad").textContent) && S.progress.wins === 3;
+      $("saveCode").value = "SL3-%%%"; $("saveLoad").click(); o.brokenRefused = /Not a save code/.test($("saveLoad").textContent);
+      /* a damaged or old code goes through the same steps as a stored save */
+      $("saveCode").value = code({ v: 4, wins: 99, medals: [9, 7, -1, 0, 0, 0], outfit: "nope" }); $("saveLoad").click(); $("saveLoad").click();
+      o.sanitized = S.progress.wins === 6 && S.progress.medals[0] === 0 && S.progress.medals[1] === 7 && S.progress.outfit === "auditor";
+      $("saveCode").value = code({ v: 2, wins: 2, outfit: "auditor", arena: 0, dock: 0, pass2: 0 }); $("saveLoad").click(); $("saveLoad").click();
+      o.migrated = S.progress.v === 4 && S.progress.wins === 2 && JSON.stringify(S.progress.medals) === "[0,0,0,0,0,0]";
+      /* Enter in the field loads (first press asks) and does not press the card's main button */
+      const before = $("cTitle").textContent; $("saveCode").value = c; $("saveCode").focus();
+      $("saveCode").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); o.enterAsks = /Replace your save/.test($("saveLoad").textContent) && $("cTitle").textContent === before;
+      $("saveCode").blur(); $("saveCode").value = "";
+      S.setLang("it"); o.italian = $("saveCopy").textContent === "Copia codice salvataggio" && $("saveCode").placeholder === "Incolla un codice salvataggio"; S.setLang("en");
+      S.qaResetProgress();
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("voice_lines_vary_and_clips_can_be_lists", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, $ = (i) => document.getElementById(i), o = {};
+      const V = S.voiceLines; S.setLang("en"); V.reset();
+      o.firstIsClassic = V.line("fight") === "Fight!" && V.line("ko") !== undefined;
+      V.reset(); const seq = Array.from({ length: 40 }, () => V.line("win"));
+      o.startsClassic = seq[0] === "You win!";
+      o.neverTwiceRunning = seq.every((x, i) => i === 0 || x !== seq[i - 1]);
+      o.allUsed = new Set(seq).size === V.TEXT.en.win.length;
+      S.setLang("it"); V.reset(); o.italianFirst = V.line("fight") === "Combatti!"; S.setLang("en");
+      o.everyWordHasVariants = ["en", "it"].every((l) => Object.values(V.TEXT[l]).every((a) => Array.isArray(a) && a.length >= 2));
+      /* clips: a list, numbered extra names, and a format this browser says it cannot play is skipped */
+      const wav = (f) => { const n = 800, b = new ArrayBuffer(44 + n * 2), d = new DataView(b), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+        w(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, n * 2, true);
+        for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.sin(i * f) * 8000, true); let bin = ""; new Uint8Array(b).forEach((x) => bin += String.fromCharCode(x)); return "data:audio/wav;base64," + btoa(bin); };
+      /* a browser that cannot play FLAC: the lose clip is skipped (and never requested), so the word falls back to the browser voice */
+      const proto = HTMLMediaElement.prototype.canPlayType; HTMLMediaElement.prototype.canPlayType = function (t) { return t === "audio/flac" ? "" : proto.call(this, t); };
+      window.SUBLEVEL_VOICE = { win: [wav(0.1), wav(0.2)], win3: wav(0.3), lose: "assets/voice/never.flac" };
+      S.voiceClipsInit(); await sleep(400); HTMLMediaElement.prototype.canPlayType = proto;
+      const c = V.clips(); o.listAndNumbered = (c.win || []).length === 3; o.unplayableSkipped = !(c.lose && c.lose.length);
+      window.SUBLEVEL_VOICE = {};
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
   await test("offline_file_boot", async () => {
     const v = await cdp.eval(`({
       sub: !!window.__sublevel,

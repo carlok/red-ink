@@ -53,7 +53,13 @@ const PAGE_HELPERS = `window.__until = async (fn, label, ms = 30000) => {
     if (performance.now() - t > ms) throw new Error("never reached: " + label);
     await new Promise((r) => requestAnimationFrame(r));
   }
-};`;
+};
+/* A recorder on Web Audio connections, so a test can walk the graph the page built (node.__outs). Web Audio has no API to list a node's outputs. */
+if (window.AudioNode) {
+  const c = AudioNode.prototype.connect, d = AudioNode.prototype.disconnect;
+  AudioNode.prototype.connect = function (to, ...a) { if (to instanceof AudioNode) (this.__outs || (this.__outs = [])).push(to); return c.call(this, to, ...a); };
+  AudioNode.prototype.disconnect = function (to, ...a) { if (this.__outs) this.__outs = to instanceof AudioNode ? this.__outs.filter((n) => n !== to) : (typeof to === "number" ? this.__outs : []); return d.call(this, to, ...a); };
+}`;
 
 export class CDP {
   constructor(ws) {
