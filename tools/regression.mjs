@@ -887,7 +887,7 @@ async function runHttpSuite(cdp) {
       o.freshHasMedals = Array.isArray(S.progress.medals) && S.progress.medals.length === 6 && S.progress.medals.every((m) => m === 0) && S.progress.v === 4;
       /* an untouched, accurate, quick win: all three */
       let f = await fight(0, { hits: 0, thrown: 10, landed: 9, time: 20 });
-      o.allThree = stored().medals[0] === 7 && /Untouched · Sharp · Quick/.test(f.rows) && f.rows.includes("3 / 18");
+      o.allThree = stored().medals[0] === 7 && /Untouched( NEW)? · Sharp( NEW)? · Quick/.test(f.rows) && f.rows.includes("3 / 18");
       /* a worse win later keeps what was earned and shows none for itself */
       f = await fight(0, { hits: 3, thrown: 10, landed: 4, time: 90 });
       o.keptAndNoneThisTime = stored().medals[0] === 7 && /none this time/.test(f.rows);
@@ -1292,7 +1292,7 @@ async function runHttpSuite(cdp) {
       for (let i = 0; i < S.BOUTS.length; i++) {
         S.introCard(i); await sleep(250);
         const rows = [...$("cRows").querySelectorAll("dd")].map((d) => d.textContent), keys = rows.filter((t) => /^(sw_|stl_|dos_)/.test(t));
-        o.bouts.push({ title: $("cTitle").textContent === S.BOUTS[i].foe, rows: rows.length === 10, noMissingStrings: keys.length === 0, showcase: G.showcase === true && $("wrap").classList.contains("dossier"), playerHidden: !S.P.root.isEnabled() });
+        o.bouts.push({ title: $("cTitle").textContent === S.BOUTS[i].foe, rows: rows.length === (S.progress.wins > 0 ? 12 : 10),   /* two medal rows once a bout has been won */ noMissingStrings: keys.length === 0, showcase: G.showcase === true && $("wrap").classList.contains("dossier"), playerHidden: !S.P.root.isEnabled() });
       }
       $("go").click(); await sleep(300);
       o.afterGo = { state: G.state, showcaseCleared: G.showcase === null && !$("wrap").classList.contains("dossier"), playerBack: S.P.root.isEnabled() };
@@ -1692,6 +1692,38 @@ async function runFileSuite(cdp) {
       S.setLang("it"); fresh(); await go(1); S.P.stam = 2; await __until(() => S.hints.state().shown, "it", 3000); o.italian = /resistenza/.test(S.hints.state().text); S.setLang("en");
       S.qaEndBout(true); S.hints.dur(5); localStorage.setItem("sublevel-hints", "7"); S.hints.reset();
       return o; })()`, true, 110000);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("medals_lead_to_goals_and_rewards", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const clean = { hits: 0, thrown: 10, landed: 10, time: 10 };
+      const fight = async (bout, log) => { $("wrap").hidden = true; $("tutor").hidden = true; S.startBout(bout); await __until(() => G.state === "fight", "fight"); Object.assign(G.log, log); S.qaEndBout(true); await sleep(60); return $("cRows").textContent; };
+      S.setLang("en"); S.setAutoOn(false); S.qaResetProgress(); document.querySelector('[data-diff="normal"]').click();
+      S.progress.wins = 1; S.titleCard(); await sleep(60);
+      o.titleCount = $("cRows").textContent.includes("0 / 18") && $("cRows").textContent.includes("next reward at 9: Gold shoes");
+      let rows = await fight(0, clean); o.newMarked = /Untouched NEW · Sharp NEW · Quick NEW/.test(rows);
+      rows = await fight(0, clean); o.notNewTwice = !/NEW/.test(rows) && /Untouched/.test(rows);
+      S.titleCard(); await sleep(60); o.titleSaysNew = $("cRows").textContent.includes("3 new");
+      S.titleCard(); await sleep(60); o.newClearedAfterTitle = !$("cRows").textContent.includes(" new");
+      /* the dossier: this foe's medals and what each needs */
+      S.practiceCard(0); await sleep(60); o.dossier = /Medals/.test($("cRows").textContent) && $("cRows").textContent.includes("(3 / 3)") && $("cRows").textContent.includes("under 26 s");
+      S.titleCard(); await sleep(60);
+      /* 8 medals, then three more: gold shoes, worn from the next bout */
+      S.progress.medals.splice(0, 6, 7, 7, 3, 0, 0, 0);   /* 3 + 3 + 2 = 8 */
+      rows = await fight(3, clean); o.shoesRow = rows.includes("Gold shoes (9 medals)");
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); o.shoesWorn = String(S.P._outfitId || "").endsWith("+gold") && S.P.L && S.P.L.shoes === "#c9a227" && !S.P.L.tape;
+      S.qaEndBout(true); await sleep(60);
+      /* 17, then one more: gold lights, and nothing left to earn */
+      S.progress.medals.splice(0, 6, 7, 7, 7, 7, 7, 3);   /* 17: the last bout lacks Quick */
+      rows = await fight(5, clean); o.lightsRow = rows.includes("Gold hand wraps and warmer lights (18 medals)");
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); o.wrapsWorn = String(S.P._outfitId || "").endsWith("+gold+wraps") && S.P.L.tape === "#c9a227"; S.qaEndBout(true); await sleep(60);
+      S.titleCard(); await sleep(60); o.allEarned = $("cRows").textContent.includes("18 / 18 · every reward earned");
+      S.setLang("it"); S.titleCard(); await sleep(60); o.italian = $("cRows").textContent.includes("tutti i premi ottenuti"); S.setLang("en");
+      S.qaResetProgress(); S.titleCard(); await sleep(60); o.resetClears = !$("cRows").textContent.includes("Medals");
+      return o; })()`, true);
     if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
     return r;
   });

@@ -603,6 +603,13 @@ const STR={
   train_key_touch:{en:'Tap Dummy: stands to switch his guard',it:'Tocca Manichino: fermo per cambiare la sua guardia'},
   train_key_pad:{en:'Select toggles his guard',it:'Select attiva la sua guardia'},
   train_key_btn:{en:'Use the Dummy button to switch his guard',it:'Usa il pulsante Manichino per cambiare la sua guardia'},
+  reward_shoes:{en:'Gold shoes (9 medals)',it:"Scarpe d'oro (9 medaglie)"},
+  reward_lights:{en:'Gold hand wraps and warmer lights (18 medals)',it:'Fasce dorate alle mani e luci più calde (18 medaglie)'},
+  medal_next:{en:'next reward at {n}: {r}',it:'prossimo premio a {n}: {r}'},
+  medal_all:{en:'every reward earned',it:'tutti i premi ottenuti'},
+  medal_new:{en:'NEW',it:'NUOVA'},
+  medal_new_n:{en:'{k} new',it:'{k} nuove'},
+  medal_none_yet:{en:'none yet',it:'ancora nessuna'},
   hint_tell:{en:'A red mark and a rising tone: he is about to swing. Block or dodge now.',it:'Un segno rosso e un tono che sale: sta per colpire. Para o schiva adesso.'},
   hint_stam:{en:'The green bar under your health is stamina. Every move costs some, and it refills while you wait.',it:'La barra verde sotto la salute è la resistenza. Ogni mossa ne consuma un po\', e si ricarica mentre aspetti.'},
   hint_deny:{en:'Not enough stamina: that press did nothing. Step back and let the bar refill.',it:'Resistenza insufficiente: quel colpo non è partito. Arretra e lascia ricaricare la barra.'},
@@ -790,6 +797,10 @@ function sanitizeProgress(p){
   return p;
 }
 let progress=progressDefaults();
+/* Medal rewards, derived from the medal count each time they are needed (no save field): gold shoes at 9 (and a gold tie on the
+   procedural fighter, which has one); gold hand wraps at 18, with the lights in every place a little warmer and brighter. */
+function medalTotal(p){ p=p||progress; return (p.medals||[]).reduce((n,m)=>n+((m&1)+((m>>1)&1)+((m>>2)&1)),0); }
+const MEDAL_REWARD=[{at:9,key:'reward_shoes'},{at:18,key:'reward_lights'}], GOLD='#c9a227';
 /* fight camera. frac: share of the screen height a fighter fills at close range (portrait uses fracPortrait).
    pad: metres of floor kept visible beside each fighter. lead: seconds of walking speed the aim runs ahead, so a chase stays in frame.
    yaw: how far the camera slides toward the player's back, so the opponent turns his face to it (0 is square on the side); follow: how fast the camera catches up, per second. A phone in portrait sees under 5 m across and needs the faster one.
@@ -1109,6 +1120,7 @@ function applyArena(id){
   key.diffuse.set(kc[0],kc[1],kc[2]);
   const warm=c=>{ c=c.slice(); if(id>=1){ c[1]=Math.min(1,c[1]*1.16); c[2]=Math.min(1,c[2]*1.25); } return c; };
   const ba=warm(ARENA_BASE.bulbA), bb=warm(ARENA_BASE.bulbB);
+  if(medalTotal()>=MEDAL_REWARD[1].at){ ipc.exposure+=.06; [ba,bb].forEach(c=>{ c[0]=Math.min(1,c[0]*1.1); c[1]=Math.min(1,c[1]*1.02); c[2]*=.45; }); kc[0]*=1.12; kc[1]*=1.02; kc[2]*=.62; key.diffuse.set(kc[0],kc[1],kc[2]); }   /* 18 medals: warmer, brighter lights (small: the floor's mean colour moves about 1.5 levels; the wraps are the visible part) */
   bulbA.diffuse.set(ba[0],ba[1],ba[2]); bulbB.diffuse.set(bb[0],bb[1],bb[2]);
 }
 /* Dress the room for a bout. The unlocked arena grades (applyArena) stay on top of the place's own light. */
@@ -1199,9 +1211,9 @@ function grantWin(boutIdx){
 function unlockLabel(boutIdx){ const u=UNLOCK_CHAIN[boutIdx]; return u?L(u.labelKey):''; }
 function syncPlayerOutfit(){
   if(!P||P.avatar) return;
-  const id=progress.outfit||'auditor';
+  const base=progress.outfit||'auditor', n=medalTotal(), gold=n>=MEDAL_REWARD[0].at, wraps=n>=MEDAL_REWARD[1].at, id=base+(gold?'+gold':'')+(wraps?'+wraps':'');
   if(P._outfitId===id) return;
-  const look=OUTFITS[id]||OUTFITS.auditor;
+  const look=Object.assign({},OUTFITS[base]||OUTFITS.auditor,gold?{shoes:GOLD,tie:GOLD}:{},wraps?{tape:GOLD,wrap:GOLD}:{});
   disposeFighter(P);
   P=makeFighter(look,true); P._outfitId=id; P.cfg={foe:'Auditor'}; P.speed0=4.4; P.reach=1; P.dmgMul=1;
   resetFighter(P,-2.3,Math.PI/2,100);
@@ -3000,8 +3012,10 @@ function boutRows(i){
   return [[L('row_bout'),(i+1)+' / '+BOUTS.length],[L('row_opp'),c.foe+' · '+boutRole(c)],[L('row_tip'),boutTip(c)]];
 }
 function titleRows(){
-  if(isTouch) return [[L('row_move'),L('move_touch')],[L('row_strike'),L('strike_touch')],[L('row_defend'),L('defend_touch')]];
-  return [[L('row_move'),L('move_keys')],[L('row_strike'),strikeText()],[L('row_defend'),defendText()],[L('pad_row'),L('pad_hint')]];
+  const rows=isTouch?[[L('row_move'),L('move_touch')],[L('row_strike'),L('strike_touch')],[L('row_defend'),L('defend_touch')]]
+    :[[L('row_move'),L('move_keys')],[L('row_strike'),strikeText()],[L('row_defend'),defendText()],[L('pad_row'),L('pad_hint')]];
+  if(progress.wins>0) rows.push([L('row_medals'),medalTotal()+' / '+BOUTS.length*3+' · '+medalNext()+(G.medalsNew?' · '+L('medal_new_n').replace('{k}',G.medalsNew):'')]);
+  return rows;
 }
 /* The opponent dossier: shown before each bout. The next opponent stands in the place he will fight in, the camera walks all the way round him,
    and the card lists what he is good and bad at. The numbers are the bout's own table (BOUTS), ranked against the six, so a retune shows up. */
@@ -3019,6 +3033,8 @@ function dossierRows(c){
     return [L(d[0]),'<span class="pips" role="img" aria-label="'+n+' / 5">'+'&#9632;'.repeat(n)+'&#9633;'.repeat(5-n)+'</span>'+d[2](c)];
   }), k=c.introKey.replace('intro_','');
   rows.push([L('dos_style'),L('stl_'+c.style)],[L('dos_strength'),L('sw_'+k+'_s')],[L('dos_weak'),L('sw_'+k+'_w')],[L('row_tip'),boutTip(c)]);
+  const bi=BOUTS.indexOf(c);
+  if(bi>=0&&progress.wins>0){ const m=progress.medals[bi]|0; rows.push([L('row_medals'),(m?medalText(m,progress.medalsHard[bi]|0):L('medal_none_yet'))+' ('+popCount(m)+' / 3)'],[L('row_medal_goal'),medalGoals(bi)]); }
   return rows;
 }
 function showcaseOpponent(i){
@@ -3109,6 +3125,7 @@ function titleCard(){
   $('linkPractice').hidden=!(progress.wins>0);
   showCard({stamp:L('card_title_stamp'),kick:L('company_form'),title:L('card_title_name'),
     body:L('card_title_body'),rows:titleRows(),avatar:true,links:true,btn:L('card_title_btn'),go:()=>introCard(0),assist:continueAction()});
+  G.medalsNew=0;   /* the title has said how many are new: the next visit counts from here */
 }
 function hubCard(nextIdx){
   G.practice=false; G.pass2=false; G.train=false;
@@ -3141,14 +3158,19 @@ function medalsEarned(i){
   return m;
 }
 const medalWhyNot=()=>G.assisted?'medal_none_auto':diff==='easy'?'medal_none_easy':'';
-const medalText=(m,hard)=>['untouched','sharp','quick'].filter(k=>m&MEDAL[k]).map(k=>L('medal_'+k)+(hard&MEDAL[k]?' ('+L('diff_hard')+')':'')).join(' · ')||L(medalWhyNot()||'medal_none');
+const medalText=(m,hard,fresh)=>['untouched','sharp','quick'].filter(k=>m&MEDAL[k]).map(k=>L('medal_'+k)+(hard&MEDAL[k]?' ('+L('diff_hard')+')':'')+((fresh||0)&MEDAL[k]?' '+L('medal_new'):'')).join(' · ')||L(medalWhyNot()||'medal_none');
 const medalGoals=i=>L('medal_goal').replace('{p}',Math.round(MEDAL_SHARP*100)).replace('{s}',MEDAL_QUICK_S[i]);
-const medalCount=()=>progress.medals.reduce((n,m)=>n+((m&1)+((m>>1)&1)+((m>>2)&1)),0);
+const medalCount=()=>medalTotal();
+/* the next reward still to earn, as a line: "next reward at 9: Gold shoes", or "every reward earned" */
+const medalNext=()=>{ const n=medalTotal(), r=MEDAL_REWARD.find(x=>n<x.at); return r?L('medal_next').replace('{n}',r.at).replace('{r}',L(r.key)):L('medal_all'); };
+const popCount=m=>(m&1)+((m>>1)&1)+((m>>2)&1);
 function winCard(){
   const i=G.bout, next=i+1, uLabel=unlockLabel(i);
-  const medals=medalsEarned(i), hardNow=diff==='hard'?medals:0; progress.medals[i]=(progress.medals[i]|0)|medals; progress.medalsHard[i]=(progress.medalsHard[i]|0)|hardNow;
-  const saved=grantWin(i);
-  const rows=[[L('row_you'),fightLine()],[L('row_punches'),punchLine()],[L('row_medals'),medalText(medals,hardNow)+' ('+medalCount()+' / '+BOUTS.length*3+')']], perfect=!!(G.log&&G.log.hits===0);
+  const medals=medalsEarned(i), hardNow=diff==='hard'?medals:0, had=progress.medals[i]|0, totalBefore=medalTotal(), fresh=medals&~had;
+  progress.medals[i]=had|medals; progress.medalsHard[i]=(progress.medalsHard[i]|0)|hardNow;
+  const saved=grantWin(i), totalNow=medalTotal(); G.medalsNew=(G.medalsNew|0)+popCount(fresh);
+  const rows=[[L('row_you'),fightLine()],[L('row_punches'),punchLine()],[L('row_medals'),medalText(medals,hardNow,fresh)+' ('+totalNow+' / '+BOUTS.length*3+')']], perfect=!!(G.log&&G.log.hits===0);
+  MEDAL_REWARD.forEach(r=>{ if(totalBefore<r.at&&totalNow>=r.at){ rows.unshift([L('row_unlock'),L(r.key)]); applyArena(progress.arena); } });
   if(perfect) rows.unshift([L('row_perfect'),L('perfect_v')]);
   if(uLabel) rows.unshift([L('row_unlock'),uLabel]);
   if(next<BOUTS.length) rows.unshift([L('row_next'),boutPlace(BOUTS[next])]);
@@ -3477,7 +3499,7 @@ function skinShade(m,L,o){
   /* hand wraps: the hand bones take a tape colour, light tape on dark skin and dark tape on light skin, so a fist reads against the body.
      The vertex colour multiplies the skin texel, so it is the tape colour over the skin colour. */
   let tape=null;
-  if(L&&L.skin&&SKIN.wraps&&!o.noTape){ const sk=C3.FromHexString(L.skin), tp=C3.FromHexString(labOf(L.skin)[0]>62?'#27272b':'#e6e1d3'); tape=[tp.r/Math.max(.05,sk.r),tp.g/Math.max(.05,sk.g),tp.b/Math.max(.05,sk.b)]; }
+  if(L&&L.skin&&SKIN.wraps&&!o.noTape){ const sk=C3.FromHexString(L.skin), tp=C3.FromHexString(L.tape||(labOf(L.skin)[0]>62?'#27272b':'#e6e1d3')); tape=[tp.r/Math.max(.05,sk.r),tp.g/Math.max(.05,sk.g),tp.b/Math.max(.05,sk.b)]; }
   const col=new Float32Array(n*4);
   for(let i=0;i<n;i++){
     const k=name[i], c=SKIN_SHADE[k], h=.5+.5*nor[i*3+1], t=((pos[i*3+1]-lo[k])/((hi[k]-lo[k])||1))*2-1, w=k==='skin'?1-h:0;
