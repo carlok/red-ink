@@ -647,7 +647,11 @@ async function runHttpSuite(cdp) {
       /* low health: red edge and a double thump while under 25 percent; still (no animation) under less motion; none when healthy */
       S.P.hp = 80; await raf(); await raf(); o.healthyNoEdge = $("lowHp").hidden;
       g.MUS.log = []; S.P.hp = 20; await raf(); await raf(); o.edgeShown = !$("lowHp").hidden && getComputedStyle($("lowHp")).animationName !== "none";
-      await sleep(1100); l = g.MUS.log.filter((x) => String(x).startsWith("cue:heart")); g.MUS.log = null; o.heartbeat = l.length >= 2 && l.length % 2 === 0;
+      /* a beat is two thumps logged at once, so one beat alone is not proof of a heartbeat: over 2.1 s (beats every 0.95 s) there must be at least two, and they must be apart */
+      const beats = []; let seen = 0; const t0 = performance.now();
+      while (performance.now() - t0 < 2100) { await raf(); const n = g.MUS.log.filter((x) => String(x).startsWith("cue:heart")).length; if (n > seen) { beats.push(performance.now()); seen = n; } }
+      l = g.MUS.log.filter((x) => String(x).startsWith("cue:heart")); g.MUS.log = null;
+      o.heartbeat = l.length >= 4 && l.length % 2 === 0 && l.length <= 8 && beats.length >= 2 && beats[1] - beats[0] > 700;
       S.setLessMotion(true); await raf(); o.stillUnderLessMotion = getComputedStyle($("lowHp")).animationName === "none"; S.setLessMotion(false);
       S.setAudio({ mute: true }); g.MUS.log = []; await sleep(1100); o.heartMuted = g.MUS.log.filter((x) => String(x).startsWith("cue:")).length === 0; g.MUS.log = null; S.setAudio({ mute: false });
       S.P.hp = 100; await raf(); await raf(); o.edgeGoes = $("lowHp").hidden;
@@ -668,7 +672,13 @@ async function runHttpSuite(cdp) {
       o.againForTheNext = (await tells(() => { S.E.ai.tell = 5; })) === 1;
       S.E.ai.tell = 0; await raf(); await raf();
       S.setAudio({ mute: true }); o.mutedSilent = (await tells(() => { S.E.ai.tell = 5; })) === 0; S.E.ai.tell = 0; S.setAudio({ mute: false }); await raf(); await raf();
+      /* a real tell: the foe's own AI raises the mark (Reyes' jab tell, or any foe's heavy windup), not the test; it sounds when the mark is up */
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); S.E.ai.cd = 0;
+      g.MUS.log = []; await __until(() => S.E.alert.isEnabled(), "the foe's own mark", 25000); await raf(); await raf();
+      const real = g.MUS.log.filter((x) => x === "cue:tell").length; g.MUS.log = null;
+      o.realTellSounds = real >= 1;
       /* the player's own heavy shows no mark and makes no sound */
+      S.E.ai.cd = 99;
       o.playerNone = (await tells(() => { S.P.state = "attack"; S.P.atk = { type: "heavy", def: S.ATK.heavy, t: 0.05, done: true }; })) === 0; S.P.state = "idle"; S.P.atk = null;
       return o; })()`, true);
     if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
@@ -855,6 +865,25 @@ async function runHttpSuite(cdp) {
       const stored = () => JSON.parse(localStorage.getItem("sublevel-progress"));
       const fight = async (bout, log, flags = {}) => { $("wrap").hidden = true; S.startBout(bout); await __until(() => G.state === "fight", "fight"); Object.assign(G, flags); Object.assign(G.log, log); const w = S.qaEndBout(true); await sleep(60); return { rows: $("cRows").textContent, title: $("cTitle").textContent, w }; };
       S.setLang("en"); S.setAutoOn(false); S.qaResetProgress();
+      /* a real bout: the player's own key presses fill G.log (thrown, landed, hits, time) and the medals come from those counters, not from a hand-written log.
+         The foe is held harmless (no swing, no stamina) and kept in reach, so the win is untouched and quick by construction. */
+      document.querySelector('[data-diff="normal"]').click();
+      { $("wrap").hidden = true; $("tutor").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "real fight");
+        const E = S.E, P = S.P, d = E.pos.subtract(P.pos); d.y = 0; d.normalize(); E.hp = S.ATK.jab.dmg * 6 - 1;   /* six landed jabs: enough punches for Sharp to count */
+        const kd = (k) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })), ku = (k) => window.dispatchEvent(new KeyboardEvent("keyup", { key: k, bubbles: true }));
+        const t0 = performance.now(); let presses = 0, last = 0;
+        while (G.state === "fight" && performance.now() - t0 < 30000) {
+          E.ai.cd = 99; E.ai.tell = 0; E.ai.pending = null; E.stam = 0; P.stam = 100;
+          P.pos.copyFrom(E.pos.subtract(d.scale(1.3))); P.pos.y = 0;
+          if (performance.now() - last > 480 && P.state === "idle") { kd("j"); ku("j"); presses++; last = performance.now(); }
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        await __until(() => G.state === "card" && !$("wrap").hidden, "win card", 8000);
+        const g = { ...G.log }, rule = (g.hits === 0 ? 1 : 0) | ((g.thrown >= 5 && g.landed / g.thrown >= 0.85) ? 2 : 0) | (g.time <= 26 ? 4 : 0);
+        o.realCounters = g.thrown >= 5 && g.thrown <= presses && g.landed >= 1 && g.landed <= g.thrown && g.hits === 0 && g.time > 0;
+        o.realMedals = stored().medals[0] === rule && (rule & 1) === 1 && $("cRows").textContent.includes("Untouched");
+        o.realLog = { presses, thrown: g.thrown, landed: g.landed, hits: g.hits, time: +g.time.toFixed(1), rule };
+        S.qaResetProgress(); }
       o.freshHasMedals = Array.isArray(S.progress.medals) && S.progress.medals.length === 6 && S.progress.medals.every((m) => m === 0) && S.progress.v === 4;
       /* an untouched, accurate, quick win: all three */
       let f = await fight(0, { hits: 0, thrown: 10, landed: 9, time: 20 });
@@ -900,6 +929,7 @@ async function runHttpSuite(cdp) {
   /* CPU time, not frame rate: a software-GL runner's frame rate says little, CPU cost is steadier. Measured on a Mac in headless Chrome: the sim tick
      (two steps, the AI and the body resolution) costs about 0.003 ms against a 16.7 ms frame, and the JS side of scene.render about 1.1 to 2.0 ms.
      The ceilings are 0.1 ms and 8 ms: far enough above for a slow CI runner, near enough to catch an accidental 30-fold (sim) or 4-fold (render) cost. */
+  const PARTS_MS = 4;   /* the frame parts outside scene.render, summed (measured below; see TUNING_LOG Sprint 31) */
   await test("cpu_time_per_sim_tick_and_render", async () => {
     const r = await cdp.eval(`(async () => {
       const S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), dt = 1 / 60, out = { sim: {}, render: {} };
@@ -921,10 +951,16 @@ async function runHttpSuite(cdp) {
         for (let i = 0; i < 30; i++) await new Promise((r) => requestAnimationFrame(r));
         const one = () => { const t0 = performance.now(); for (let i = 0; i < 60; i++) scene.render(); return (performance.now() - t0) / 60; };
         out.render["bout" + (bout + 1)] = +Math.min(one(), one(), one()).toFixed(2);
+        /* the rest of a frame's JS, which scene.render does not cover: skin, crowd, effects, HUD, ambient light, the low-health cue, audio */
+        const F = S.frameParts, parts = { skin: () => { F.updateSkin(S.P, dt); F.updateSkin(S.E, dt); }, crowd: () => F.crowdUpdate(dt), fx: () => F.updateFx(dt), hud: () => F.updateHud(), ambient: () => F.updateAmbient(dt), lowHealth: () => F.lowHealthCue(dt), audio: () => F.audioTick(dt) };
+        const each = {};
+        for (const [k, fn] of Object.entries(parts)) { const t = () => { const t0 = performance.now(); for (let i = 0; i < 120; i++) fn(); return (performance.now() - t0) / 120; }; t(); each[k] = +Math.min(t(), t(), t()).toFixed(3); }
+        out.parts = out.parts || {}; out.parts["bout" + (bout + 1)] = each;
+        out.partsSum = Math.max(out.partsSum || 0, +Object.values(each).reduce((a, b) => a + b, 0).toFixed(3));
       }
       return out; })()`, true, 300000);
     const slowSim = Object.entries(r.sim).filter(([, v]) => v > 0.1), slowRender = Object.entries(r.render).filter(([, v]) => v > 8);
-    if (slowSim.length || slowRender.length) throw new Error(JSON.stringify(r));
+    if (slowSim.length || slowRender.length || !(r.partsSum >= 0) || r.partsSum > PARTS_MS) throw new Error(JSON.stringify(r));
     return r;
   });
 
@@ -932,6 +968,15 @@ async function runHttpSuite(cdp) {
     const r = await cdp.eval(`(async () => {
       const S = window.__sublevel, o = {}; S.audioReady(); const g = S.audioGraph(), L = g.LIMIT;
       o.wired = !!g.limiter && !!g.limitOut && g.limiter.threshold.value === L.threshold && g.limiter.ratio.value === L.ratio && Math.abs(g.limitOut.gain.value - L.trim) < 1e-6;
+      /* the live graph, as the page built it (a recorder on connect() installed before load): master goes only to the limiter, the limiter only to its trim,
+         the trim to the speakers, and every route from a bus to the speakers passes through the limiter */
+      const outs = (n) => (n && n.__outs) || [], dst = g.ac.destination;
+      const routes = (n, seen = new Set()) => { if (n === dst) return [[n]]; if (seen.has(n)) return []; seen.add(n); return outs(n).flatMap((m) => routes(m, new Set(seen)).map((r) => [n, ...r])); };
+      o.recorded = Array.isArray(g.master.__outs);
+      o.masterOnlyToLimiter = outs(g.master).length === 1 && outs(g.master)[0] === g.limiter && outs(g.limiter).length === 1 && outs(g.limiter)[0] === g.limitOut && outs(g.limitOut).length === 1 && outs(g.limitOut)[0] === dst;
+      const buses = { sfx: g.sfxGain, music: g.musicGain, room: g.roomGain, crowd: g.crowdGain, amb: g.ambGain };
+      o.routes = Object.fromEntries(Object.entries(buses).map(([k, b]) => [k, routes(b).length]));
+      o.everyRouteLimited = Object.entries(buses).every(([, b]) => { const r = routes(b); return r.length >= 1 && r.every((p) => p.includes(g.limiter)); });
       /* the same chain, offline (no sound card needed): a steady tone at several levels */
       const run = async (amp) => {
         const oc = new OfflineAudioContext(1, 48000 * 2, 48000), os = oc.createOscillator(), a = oc.createGain(), c = oc.createDynamicsCompressor(), t = oc.createGain();
@@ -946,7 +991,7 @@ async function runHttpSuite(cdp) {
       o.beyondFullScaleHeld = over <= 0.9;
       o.numbers = { quiet: +quiet.toFixed(3), loud: +loud.toFixed(3), full: +full.toFixed(3), over: +over.toFixed(3) };
       return o; })()`, true);
-    const { numbers, ...checks } = r;
+    const { numbers, routes, ...checks } = r;
     if (!Object.values(checks).every(Boolean)) throw new Error(JSON.stringify(r));
     return r;
   });
