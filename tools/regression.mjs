@@ -1752,6 +1752,34 @@ async function runFileSuite(cdp) {
     return r;
   });
 
+  await test("phone_vibration_follows_the_rumble_slider", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const calls = [], had = Object.getOwnPropertyDescriptor(Navigator.prototype, "vibrate");
+      Object.defineProperty(navigator, "vibrate", { value: (v) => { calls.push(v); return true; }, configurable: true });
+      Object.defineProperty(navigator, "userActivation", { value: { hasBeenActive: true, isActive: false }, configurable: true });
+      const slider = (v) => { $("rumble").value = String(v); $("rumble").dispatchEvent(new Event("input", { bubbles: true })); };
+      const take = (fn) => { calls.length = 0; fn(); return calls.slice(); };
+      S.haptics.touch(true); slider(100);
+      o.land = JSON.stringify(take(() => S.rumble(0.3, 0.6, 90))) === "[14]";
+      o.ko = JSON.stringify(take(() => S.rumble(1, 1, 420))) === "[210]";
+      slider(50); o.half = JSON.stringify(take(() => S.rumble(1, 1, 420))) === "[105]";
+      slider(0); o.offAtZero = take(() => S.rumble(1, 1, 420)).length === 0;
+      slider(100); o.tooShortSkipped = take(() => S.rumble(0.1, 0.1, 90)).length === 0;   /* under 8 ms a phone motor does not move */
+      /* a real heavy taken in a fight */
+      $("wrap").hidden = true; S.startBout(0); await __until(() => G.state === "fight", "fight"); S.P.state = "idle"; S.P.inv = 0;
+      o.heavyTaken = JSON.stringify(take(() => S.strike(S.E, S.P, S.ATK.heavy))) === "[120]";
+      S.haptics.touch(false); o.noneOffTouch = take(() => S.rumble(1, 1, 420)).length === 0;
+      /* before any tap the game does not call vibrate (the browser would refuse and log an error, which fails this test) */
+      Object.defineProperty(navigator, "userActivation", { value: { hasBeenActive: false, isActive: false }, configurable: true }); S.haptics.touch(true); o.notBeforeATap = take(() => S.rumble(1, 1, 420)).length === 0;
+      delete navigator.vibrate; delete navigator.userActivation;
+      S.rumble(1, 1, 420);   /* the real API, untapped headless page: must stay silent (no logged error) */
+      S.haptics.touch(false); S.qaEndBout(true); await sleep(60);
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
   await test("offline_file_boot", async () => {
     const v = await cdp.eval(`({
       sub: !!window.__sublevel,
