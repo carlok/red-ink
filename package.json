@@ -8,6 +8,7 @@
     "measure": "node tools/measure.mjs",
     "regression": "node tools/regression.mjs",
     "balance": "node tools/balance-run.mjs 200 normal 1 normal 0-5",
+    "weight": "node tools/weight.mjs",
     "offline-zip": "node tools/offline-zip.mjs",
     "qa:a11y": "npm ci --prefix tools/qa && node tools/qa/lighthouse-a11y.mjs"
   },

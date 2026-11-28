@@ -31,6 +31,8 @@ jobs:
       - run: npm run build:engine
       - name: The committed engine is what a rebuild gives
         run: git diff --exit-code -- lib/babylon.js
+      - name: Page weight budget (gzip of what the game can load)
+        run: npm run weight
       - name: Regression (headless Chrome)
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
