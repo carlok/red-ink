@@ -1619,6 +1619,38 @@ async function runHttpSuite(cdp) {
 async function runFileSuite(cdp) {
   activeCdp = cdp;
   await bootSublevel(cdp);
+  await test("first_time_hints_show_once", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const kd = (k) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })), ku = (k) => window.dispatchEvent(new KeyboardEvent("keyup", { key: k, bubbles: true }));
+      const fresh = () => { localStorage.removeItem("sublevel-hints"); S.hints.reset(); };
+      const go = async (bout) => { $("wrap").hidden = true; $("tutor").hidden = true; S.startBout(bout); await __until(() => G.state === "fight", "fight"); };
+      S.setLang("en"); S.setAutoOn(false); localStorage.setItem("sublevel-tut", "1"); S.hints.dur(.6); fresh();
+      /* stamina: below a jab's cost shows the stamina hint; a refused press queues the deny hint behind it */
+      await go(1); S.P.stam = 2; await __until(() => S.hints.state().shown, "stamina hint", 3000);
+      o.stamText = /stamina/.test(S.hints.state().text) && (S.hints.state().mask & 2) === 2;
+      S.P.stam = 2; kd("j"); ku("j"); o.denyQueued = S.hints.state().queue.includes("deny");
+      await __until(() => /did nothing/.test(S.hints.state().text) && S.hints.state().shown, "deny hint", 4000); o.denyShown = (S.hints.state().mask & 4) === 4;
+      /* the red mark: the first one the foe shows */
+      S.P.stam = 100; await __until(() => (S.hints.state().mask & 1) === 1, "tell hint", 25000); o.tellText = /red mark/.test(S.hints.state().text);
+      /* once, ever: the stored mask survives a new bout and nothing shows again */
+      await __until(() => !S.hints.state().shown, "hint gone", 3000);
+      S.hints.reset(); await go(1); S.P.stam = 2; await sleep(500); o.onceOnly = !S.hints.state().shown && localStorage.getItem("sublevel-hints") === "7";
+      /* not under Autoplay, not in training, not while the key-list tutor is up */
+      fresh(); S.setAutoOn(true); await go(1); S.P.stam = 2; await sleep(500); o.noneUnderAutoplay = !S.hints.state().shown && S.hints.state().mask === 0; S.setAutoOn(false);
+      fresh(); G.train = true; await go(0); G.train = true; S.P.stam = 2; await sleep(500); o.noneInTraining = !S.hints.state().shown && S.hints.state().mask === 0; G.train = false;
+      fresh(); localStorage.removeItem("sublevel-tut"); $("wrap").hidden = true; S.startBout(1); await __until(() => G.state === "fight", "fight");
+      S.P.stam = 2; await sleep(400); o.waitsForTutor = !$("tutor").hidden && !S.hints.state().shown; $("tutorGo").click(); await __until(() => S.hints.state().shown, "after tutor", 3000);
+      /* a queued hint is dropped when the fight ends */
+      S.hints.reset(); localStorage.removeItem("sublevel-hints"); S.hints.dur(30); await go(1); S.P.stam = 2; await __until(() => S.hints.state().shown, "shown", 3000);
+      S.qaEndBout(true); await sleep(100); o.goneOnCard = !S.hints.state().shown && S.hints.state().queue.length === 0;
+      S.setLang("it"); fresh(); await go(1); S.P.stam = 2; await __until(() => S.hints.state().shown, "it", 3000); o.italian = /resistenza/.test(S.hints.state().text); S.setLang("en");
+      S.qaEndBout(true); S.hints.dur(5); localStorage.setItem("sublevel-hints", "7"); S.hints.reset();
+      return o; })()`, true, 110000);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
   await test("offline_file_boot", async () => {
     const v = await cdp.eval(`({
       sub: !!window.__sublevel,
