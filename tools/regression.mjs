@@ -1728,6 +1728,30 @@ async function runFileSuite(cdp) {
     return r;
   });
 
+  await test("one_mode_flag_for_practice_pass2_and_training", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, G = S.G, $ = (i) => document.getElementById(i), o = {};
+      const flags = () => [G.mode, !!G.practice, !!G.train, !!G.pass2].join();
+      S.setMode("train"); o.train = flags() === "train,true,true,false";
+      S.setMode("pass2"); o.pass2 = flags() === "pass2,false,false,true";
+      S.setMode("practice"); o.practice = flags() === "practice,true,false,false";
+      S.setMode("nonsense"); o.unknownIsStory = flags() === "story,false,false,false";
+      /* the old flags still work as setters, so nothing that assigns them breaks */
+      G.practice = true; o.setPractice = G.mode === "practice"; G.practice = false; o.clearPractice = G.mode === "story";
+      G.train = true; o.setTrain = G.mode === "train" && G.practice; G.train = false; o.clearTrain = G.mode === "story";
+      G.pass2 = true; G.practice = false; o.practiceFalseLeavesPass2 = G.mode === "pass2"; G.pass2 = false;
+      /* every card that used to reset the three by hand leaves story mode */
+      for (const [name, fn] of [["title", () => S.titleCard()], ["hub", () => S.hubCard(1)], ["intro", () => S.introCard(0)]]) { S.setMode("pass2"); fn(); await sleep(30); o["reset_" + name] = G.mode === "story"; }
+      S.setMode("train"); S.leaveTraining(); await sleep(30); o.reset_leaveTraining = G.mode === "story";
+      /* the buttons set the mode */
+      S.progress.wins = 2; S.practiceCard(0); await sleep(30); S.qaClickGo(); await __until(() => G.state === "fight" || G.state === "ready", "practice bout"); o.practiceGo = G.mode === "practice";
+      S.trainingCard(); await sleep(30); S.qaClickGo(); await __until(() => G.state === "fight" || G.state === "ready", "training"); o.trainGo = G.mode === "train" && G.trainBlock === false;
+      S.qaResetProgress(); S.titleCard(); await sleep(30); o.endsInStory = G.mode === "story";
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
   await test("offline_file_boot", async () => {
     const v = await cdp.eval(`({
       sub: !!window.__sublevel,
