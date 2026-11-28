@@ -30,8 +30,8 @@ const STATUS = {
 const header = (file) => {
   const lines = readFileSync(join(DIR, file), "utf8").split("\n");
   for (const l of lines.slice(0, 12)) {
-    const m = l.match(/^\s*(?:\/\*\*?|\*|\/\/)\s*(\S.*)$/);
-    if (m && !/^\*\/$/.test(m[1])) return m[1].replace(/\s*\*\/\s*$/, "");
+    const m = l.match(/^\s*(?:\/\*+|\*+|\/\/)\s*([A-Za-z0-9`"'(].*)$/);   /* the first line with words, not the comment opener */
+    if (m) return m[1].replace(/\s*\*\/\s*$/, "");
   }
   return "";
 };
