@@ -1661,7 +1661,12 @@ const blockWord=()=>L(blockToggle?'kw_toggle':'kw_hold');
 function loadAutoPrefs(){ try{ autoOn=localStorage.getItem('sublevel-auto')==='1'; }catch(e){} try{ if(new URLSearchParams(location.search).get('auto')==='1') autoOn=true; }catch(e){} }
 function saveAutoPrefs(){ try{ localStorage.setItem('sublevel-auto',autoOn?'1':'0'); }catch(e){} }
 function paintAuto(){ if($('autoOn')) $('autoOn').checked=autoOn; if($('pAuto')) $('pAuto').checked=autoOn; }
-const VOICE_TEXT={en:{fight:'Fight!',ko:'K.O.!',win:'You win!',lose:'You lose!',perfect:'Perfect!'},it:{fight:'Combatti!',ko:'K.O.!',win:'Hai vinto!',lose:'Hai perso!',perfect:'Perfetto!'}};
+/* Two or three phrasings per word. The first time a word is said it is the first one (the classic line); after that any other, never the same twice running. */
+const VOICE_TEXT={en:{fight:['Fight!','Begin!','Go!'],ko:['K.O.!','Knockout!','Down he goes!'],win:['You win!','Victory!','Winner!'],lose:['You lose!','Defeated!','Down and out!'],perfect:['Perfect!','Flawless!','Untouched!']},
+  it:{fight:['Combatti!','Via!','In guardia!'],ko:['K.O.!','Al tappeto!','Giù!'],win:['Hai vinto!','Vittoria!','Vincitore!'],lose:['Hai perso!','Sconfitto!','Al tappeto, tu!'],perfect:['Perfetto!','Impeccabile!','Intoccabile!']}};
+const voiceLast={};
+function voiceVary(list,key){ const n=list.length; if(n<2) return 0; let i; if(voiceLast[key]===undefined) i=0; else { i=Math.floor(Math.random()*(n-1)); if(i>=voiceLast[key]) i++; } voiceLast[key]=i; return i; }   /* render side: Math.random, never rng() */
+function voiceLine(word){ const l=VOICE_TEXT[lang]&&VOICE_TEXT[lang][word]; return l?l[voiceVary(l,lang+':'+word)]:''; }
 const VOICE_PREFER=['Daniel','Alex','Oliver','Arthur','Aaron','Gordon','Google UK English Male','Microsoft David','Microsoft Mark','Microsoft George','Luca','Cosimo'];
 const VOICE_MALE=/\b(daniel|alex|david|mark|george|james|thomas|oliver|arthur|aaron|gordon|rishi|luca|cosimo|male)\b/i,
   VOICE_FEMALE=/\b(female|samantha|karen|moira|tessa|zira|susan|hazel|fiona|victoria|allison|ava|serena|kate|catherine|alice|elsa|paola|federica|nicky|google us english|google italiano)\b/i,
@@ -1677,9 +1682,21 @@ function voicePick(list,lg,name){
   return ok.find(v=>!VOICE_FEMALE.test(v.name))||null;
 }
 const voiceClips={};
+/* Your recordings (assets/voice/voice.js): a word may name one file, a list of files, or numbered extra names (fight2, fight3) that join its list;
+   the clip played is picked like the phrasings above. A file this browser says it cannot play (canPlayType) is skipped, so the word falls back to the
+   browser voice instead of to silence. */
+const CLIP_TYPES={mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg; codecs=opus',wav:'audio/wav',webm:'audio/webm',flac:'audio/flac'};
 function voiceClipsInit(){
   const pack=window.SUBLEVEL_VOICE||{};
-  Object.keys(pack).forEach(w=>{ if(voiceClips[w]||!pack[w]) return; const a=new Audio(pack[w]); a.preload='auto'; a.addEventListener('error',()=>{ a.bad=true; }); voiceClips[w]=a; });
+  Object.keys(pack).forEach(k=>{
+    const m=k.match(/^([a-z]+?)(\d+)?$/), w=m?m[1]:k; if(!pack[k]) return;
+    [].concat(pack[k]).forEach(src=>{
+      if(typeof src!=='string'||!src) return; const list=voiceClips[w]||(voiceClips[w]=[]); if(list.some(a=>a._src===src)) return;
+      const a=new Audio(), ext=(src.split('?')[0].match(/\.(\w+)$/)||[])[1], type=ext&&!src.startsWith('data:')?CLIP_TYPES[ext.toLowerCase()]:'';
+      if(type&&a.canPlayType&&!a.canPlayType(type)) return;
+      a.src=src; a._src=src; a.preload='auto'; a.addEventListener('error',()=>{ a.bad=true; }); list.push(a);
+    });
+  });
 }
 /* The clip and the browser voice do not go through the audio graph, so suspending or muting it does not stop them. voiceCancel drops a line that is
    waiting on its delay, one being spoken and one being played: pause, mute, a hidden tab and Quit call it. */
@@ -1687,17 +1704,18 @@ let voiceTimer=0;
 function voiceCancel(){
   clearTimeout(voiceTimer); voiceTimer=0;
   try{ const ss=window.speechSynthesis; if(ss&&ss.cancel) ss.cancel(); }catch(e){}
-  Object.keys(voiceClips).forEach(w=>{ const a=voiceClips[w]; try{ if(a&&!a.paused){ a.pause(); a.currentTime=0; } }catch(e){} });
+  Object.keys(voiceClips).forEach(w=>voiceClips[w].forEach(a=>{ try{ if(a&&!a.paused){ a.pause(); a.currentTime=0; } }catch(e){} }));
 }
 function voiceClip(word,delay){
-  const a=voiceClips[word]; if(!a||a.bad||a.readyState<3) return false;
+  const ready=(voiceClips[word]||[]).filter(c=>!c.bad&&c.readyState>=3); if(!ready.length) return false;
+  const a=ready[voiceVary(ready,'clip:'+word)];
   const go=()=>{ try{ a.volume=clamp(volSfx,0,1); a.currentTime=0; const p=a.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} };
   if(delay){ clearTimeout(voiceTimer); voiceTimer=setTimeout(go,delay*1000); } else go(); return true;
 }
 function voiceSpeak(word,delay){
   const ss=window.speechSynthesis; if(!ss||!window.SpeechSynthesisUtterance||!VOICE_TEXT[lang]) return false;
   const v=voicePick(ss.getVoices?ss.getVoices():[],lang,voiceName); if(!v) return false;
-  const u=new SpeechSynthesisUtterance(VOICE_TEXT[lang][word]); u.voice=v; u.lang=v.lang; u.pitch=.7; u.rate=.95; u.volume=clamp(volSfx,0,1);
+  const u=new SpeechSynthesisUtterance(voiceLine(word)); u.voice=v; u.lang=v.lang; u.pitch=.7; u.rate=.95; u.volume=clamp(volSfx,0,1);
   const go=()=>{ try{ ss.cancel(); ss.speak(u); }catch(e){} };
   if(delay){ clearTimeout(voiceTimer); voiceTimer=setTimeout(go,delay*1000); } else go(); return true;
 }
@@ -4346,7 +4364,7 @@ function poseStill(kind){
   else { E.state='hit'; E.hitSide=-1; E.stunT=.5; E.stunMax=.55; E.P={}; }
   return kind;
 }
-window.__sublevel={saveCode,readSaveCode,controlsCard,haptics:{touch:v=>{ hapticTouch=!!v; }},rumble,setMode,trainingCard,leaveTraining,frameParts:{updateSkin,crowdUpdate,updateFx,updateHud,updateAmbient,lowHealthCue,audioTick},hints:{state:()=>({mask:hintsSeen(),queue:hintQ.slice(),shown:!$('hint').hidden,text:$('hint').textContent,left:hintLeft}),reset:()=>{ hintMask=null; hintQ.length=0; hintLeft=0; $('hint').hidden=true; },dur:s=>{ HINT_S=s; }},trainTip,pollPad,cardIdle:()=>audCardT,crashProbe2:{rearm:ms=>{ CRASH_REARM_MS=ms; },crashed:()=>crashed},bedInit,crowdReact,JAB_READ,step,aiIntent,resolveBodies,crashProbe:{frame:()=>engine.runRenderLoop(function boom(){ engine.stopRenderLoop(boom); throw new Error('test crash in frame'); }),timer:()=>setTimeout(()=>{ throw new Error('test crash in timer'); },0),promise:()=>{ Promise.reject(new Error('test crash in promise')); },reset:()=>{ crashed=false; $('noGL').hidden=true; }},buf,strike,ATK,binds,intent:()=>playerIntent(),pass2Card,PASS2_MODS,scaleCfg,setMoveCaps,G,CAM,SKIN,INPUT,MIX,STR,practiceCard,logRead,logFight,logJson,fightLine,tutorLine,setBlockToggle,diffNow:()=>diff,voiceSay,voicePick,voiceClipsInit,voiceFillList,setAutoOn,autoState:()=>({on:autoOn,taken:!!G.autoTaken}),musicMood:()=>MUS.mood,CROWD,crowd,introCard,titleCard,hubCard,showFinalCard,dockMission,BOUTS,play:playGame,toSplash,audioGraph:()=>({ac,master,limiter,limitOut,LIMIT,sfxGain,musicGain,roomGain,crowdGain,ambGain,BED,MUS,voices:()=>({snare:vSnare,kick:vKick,hat:vHat})}),skinLite,ENV,applyEnv,get envIdx(){return envIdx;},skinOn,skinFighter,randomLook,skinLooks,FLOOR_MIN,lookDeltas,lookOk,lookClash,lookSlots,colorDelta,LOOK_MIN,LOOK_UNIQUE,seed:s=>{ rng=mulberry32(s); },startBout,get P(){return P;},get E(){return E;},useAvatar,simMeet,probeAI,poseProbe,poseStill,audioReady:()=>audioInit(),audioState,audioMetrics,audioTick,setAudio,notePad:()=>audioInit('pad'),setUnlock:(v)=>{ unlock=v||''; },hit:()=>SFX.jab(),shakeMul,setLessMotion,pauseFight,resumeFight,restartBout,tutorInfo,setLang,storyMetrics,saveProbe,hubProbe,get progress(){return progress;},qaEndBout,qaClickGo,qaResetProgress,maybeAutoFullscreen,fullscreenProbe};
+window.__sublevel={voiceLines:{reset:()=>{ Object.keys(voiceLast).forEach(k=>delete voiceLast[k]); },line:voiceLine,clips:()=>voiceClips,TEXT:VOICE_TEXT},saveCode,readSaveCode,controlsCard,haptics:{touch:v=>{ hapticTouch=!!v; }},rumble,setMode,trainingCard,leaveTraining,frameParts:{updateSkin,crowdUpdate,updateFx,updateHud,updateAmbient,lowHealthCue,audioTick},hints:{state:()=>({mask:hintsSeen(),queue:hintQ.slice(),shown:!$('hint').hidden,text:$('hint').textContent,left:hintLeft}),reset:()=>{ hintMask=null; hintQ.length=0; hintLeft=0; $('hint').hidden=true; },dur:s=>{ HINT_S=s; }},trainTip,pollPad,cardIdle:()=>audCardT,crashProbe2:{rearm:ms=>{ CRASH_REARM_MS=ms; },crashed:()=>crashed},bedInit,crowdReact,JAB_READ,step,aiIntent,resolveBodies,crashProbe:{frame:()=>engine.runRenderLoop(function boom(){ engine.stopRenderLoop(boom); throw new Error('test crash in frame'); }),timer:()=>setTimeout(()=>{ throw new Error('test crash in timer'); },0),promise:()=>{ Promise.reject(new Error('test crash in promise')); },reset:()=>{ crashed=false; $('noGL').hidden=true; }},buf,strike,ATK,binds,intent:()=>playerIntent(),pass2Card,PASS2_MODS,scaleCfg,setMoveCaps,G,CAM,SKIN,INPUT,MIX,STR,practiceCard,logRead,logFight,logJson,fightLine,tutorLine,setBlockToggle,diffNow:()=>diff,voiceSay,voicePick,voiceClipsInit,voiceFillList,setAutoOn,autoState:()=>({on:autoOn,taken:!!G.autoTaken}),musicMood:()=>MUS.mood,CROWD,crowd,introCard,titleCard,hubCard,showFinalCard,dockMission,BOUTS,play:playGame,toSplash,audioGraph:()=>({ac,master,limiter,limitOut,LIMIT,sfxGain,musicGain,roomGain,crowdGain,ambGain,BED,MUS,voices:()=>({snare:vSnare,kick:vKick,hat:vHat})}),skinLite,ENV,applyEnv,get envIdx(){return envIdx;},skinOn,skinFighter,randomLook,skinLooks,FLOOR_MIN,lookDeltas,lookOk,lookClash,lookSlots,colorDelta,LOOK_MIN,LOOK_UNIQUE,seed:s=>{ rng=mulberry32(s); },startBout,get P(){return P;},get E(){return E;},useAvatar,simMeet,probeAI,poseProbe,poseStill,audioReady:()=>audioInit(),audioState,audioMetrics,audioTick,setAudio,notePad:()=>audioInit('pad'),setUnlock:(v)=>{ unlock=v||''; },hit:()=>SFX.jab(),shakeMul,setLessMotion,pauseFight,resumeFight,restartBout,tutorInfo,setLang,storyMetrics,saveProbe,hubProbe,get progress(){return progress;},qaEndBout,qaClickGo,qaResetProgress,maybeAutoFullscreen,fullscreenProbe};
 })();
 </script>
 </body>

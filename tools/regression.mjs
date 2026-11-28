@@ -243,6 +243,7 @@ async function runHttpSuite(cdp) {
       const fake = { voices: [v("Bahh", "en-US"), v("Samantha", "en-US"), v("Fred", "en-US"), v("Rishi", "en-IN"), v("Daniel", "en-GB"), v("Luca", "it-IT"), v("Alice", "it-IT")], spoken: [], cancel() {}, speak(u) { this.spoken.push({ text: u.text, voice: u.voice && u.voice.name, pitch: u.pitch, volume: u.volume }); }, getVoices() { return this.voices; }, addEventListener() {} };
       Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true }); const U = window.SpeechSynthesisUtterance; window.SpeechSynthesisUtterance = function (t) { this.text = t; };
       const say = (w) => { g.MUS.log = []; S.voiceSay(w); const src = g.MUS.log.find((x) => String(x).startsWith("voice-src:")); g.MUS.log = null; return src; };
+      S.voiceLines.reset();   /* the first time a word is said it is the classic line; later ones vary (voice_lines_vary) */
       o.malePreferred = say("fight") === "voice-src:browser" && fake.spoken[0].voice === "Daniel" && fake.spoken[0].text === "Fight!" && fake.spoken[0].pitch <= 0.8;
       o.picks = S.voicePick(fake.voices, "en", "").name === "Daniel" && S.voicePick([v("Bahh", "en-US"), v("Samantha", "en-US"), v("Zira", "en-US")], "en", "") === null && S.voicePick(fake.voices, "it", "").name === "Luca";
       S.setLang("it"); await sleep(50); fake.spoken.length = 0; say("fight"); o.italian = fake.spoken[0] && fake.spoken[0].text === "Combatti!" && fake.spoken[0].voice === "Luca" && $("fightBanner") === null; S.setLang("en"); await sleep(50);
@@ -1834,6 +1835,32 @@ async function runFileSuite(cdp) {
       $("saveCode").blur(); $("saveCode").value = "";
       S.setLang("it"); o.italian = $("saveCopy").textContent === "Copia codice salvataggio" && $("saveCode").placeholder === "Incolla un codice salvataggio"; S.setLang("en");
       S.qaResetProgress();
+      return o; })()`, true);
+    if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
+    return r;
+  });
+
+  await test("voice_lines_vary_and_clips_can_be_lists", async () => {
+    const r = await cdp.eval(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), S = window.__sublevel, $ = (i) => document.getElementById(i), o = {};
+      const V = S.voiceLines; S.setLang("en"); V.reset();
+      o.firstIsClassic = V.line("fight") === "Fight!" && V.line("ko") !== undefined;
+      V.reset(); const seq = Array.from({ length: 40 }, () => V.line("win"));
+      o.startsClassic = seq[0] === "You win!";
+      o.neverTwiceRunning = seq.every((x, i) => i === 0 || x !== seq[i - 1]);
+      o.allUsed = new Set(seq).size === V.TEXT.en.win.length;
+      S.setLang("it"); V.reset(); o.italianFirst = V.line("fight") === "Combatti!"; S.setLang("en");
+      o.everyWordHasVariants = ["en", "it"].every((l) => Object.values(V.TEXT[l]).every((a) => Array.isArray(a) && a.length >= 2));
+      /* clips: a list, numbered extra names, and a format this browser says it cannot play is skipped */
+      const wav = (f) => { const n = 800, b = new ArrayBuffer(44 + n * 2), d = new DataView(b), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+        w(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, n * 2, true);
+        for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.sin(i * f) * 8000, true); let bin = ""; new Uint8Array(b).forEach((x) => bin += String.fromCharCode(x)); return "data:audio/wav;base64," + btoa(bin); };
+      /* a browser that cannot play FLAC: the lose clip is skipped (and never requested), so the word falls back to the browser voice */
+      const proto = HTMLMediaElement.prototype.canPlayType; HTMLMediaElement.prototype.canPlayType = function (t) { return t === "audio/flac" ? "" : proto.call(this, t); };
+      window.SUBLEVEL_VOICE = { win: [wav(0.1), wav(0.2)], win3: wav(0.3), lose: "assets/voice/never.flac" };
+      S.voiceClipsInit(); await sleep(400); HTMLMediaElement.prototype.canPlayType = proto;
+      const c = V.clips(); o.listAndNumbered = (c.win || []).length === 3; o.unplayableSkipped = !(c.lose && c.lose.length);
+      window.SUBLEVEL_VOICE = {};
       return o; })()`, true);
     if (!Object.values(r).every(Boolean)) throw new Error(JSON.stringify(r));
     return r;
