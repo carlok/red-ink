@@ -5,7 +5,7 @@
   "description": "Accessibility audit tooling (Lighthouse and axe). Kept apart from the root package so the regression's CI install does not pull about 300 MB it never uses.",
   "devDependencies": {
     "@axe-core/cli": "^4.14.1",
-    "lighthouse": "^13.6.0"
+    "lighthouse": "^13.7.0"
   },
   "license": "Apache-2.0",
   "overrides": {
